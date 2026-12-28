@@ -42,7 +42,7 @@ const World = (fields, core) => {
     RIM,
     bounce: 0.95,
     emitters: [],
-    bend: 0, // angle of the door, from -1.5 to 1.5
+    bend: 0, // the wanted bulge as an angle: 0 for a flat door, PI / 2 for a half-sphere
     phase: 0,
     speed: 1,
     // properties of the world
@@ -131,6 +131,12 @@ const World = (fields, core) => {
   W.along = (w, x) => along(W.mouths, w, x);
   // Doors crossed by the straight way from x0 to x1, while the mouths move from g0 to their present places.
   W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.cut, W.cut);
+  // The walls and everything else that is fixed in the room is given in room coordinates, where the doors are the flattest ones
+  // (angle W.fieldCut). Bodies are given in the coordinates that belong to the present doors (angle W.cut). The two differ only
+  // for places between the flattest door and the present one. `into` lists the doors that lead from the room coordinates x to
+  // the present ones, and `out` those that lead back: W.along(W.into(x), x) is the same place in the present coordinates.
+  W.into = x => doors(x, x, W.mouths, W.mouths, W.fieldCut, W.cut);
+  W.out = x => doors(x, x, W.mouths, W.mouths, W.cut, W.fieldCut);
   // Maps a point or a direction through the door k.
   W.pass = (k, x) => thru(W.mouths, k, x);
   W.passDir = (k, u) => mv(W.mouths[k ^ 1].Q, tv(W.mouths[k].Q, u));
@@ -267,7 +273,7 @@ const World = (fields, core) => {
   // = (p2 - p1*)^2. The rims are linked for |W| + |V| < 4. The door has the most room at minus half the phase of
   // W. `room` is the free angle on each side of this position. Within it, bestCut returns the flattest door with a
   // fixed margin.
-  // `aim` is the wanted angle of the door: 0 for a flat door, -1.5 for a half-sphere.
+  // `aim` is the wanted angle of the door: 0 for a flat door, -PI / 2 for a half-sphere.
   const bestCut = ([a, b], aim) => {
     const n = q => [q.Q[2], q.Q[5], q.Q[8]],
       D = add(b.c, a.c, -1),
@@ -286,12 +292,12 @@ const World = (fields, core) => {
         Math.atan(Math.sqrt(Math.max(0, 1 - c * c) / Math.max(1e-9, s * s - 1))) -
         Math.abs(Math.atan2(V[1], V[0])) / 2,
       f = Math.max(0, room - MARGIN - RIM);
-    return Math.round(Math.max(mid - f, Math.min(mid + f, aim)) * 20) / 20;
+    return Math.max(mid - f, Math.min(mid + f, aim));
   };
   const setDoor = () => {
     const g = W.mouths,
       c0 = W.cut,
-      flat = bestCut(g, 0),
+      flat = Math.round(bestCut(g, 0) * 20) / 20, // the solver has a table for every step of 0.05
       c1 = W.bend ? bestCut(g, -W.bend) : flat;
     W.fieldCut = flat; // the fields are solved on the flattest door, and do not depend on this choice
     if (c1 == c0) return false;

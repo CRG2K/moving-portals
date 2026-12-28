@@ -1865,9 +1865,9 @@
         max: 1,
         step: 0.05,
         def: 0,
-        get: () => W.bend / 1.5,
+        get: () => W.bend / (Math.PI / 2),
         set: v => {
-          W.bend = 1.5 * v;
+          W.bend = (Math.PI / 2) * v;
           for (const e of W.emitters) e.shape = null;
         },
         note: 'At 0 the opening is flat, and at 1 it is a half-sphere. Things move the same way with both.'
