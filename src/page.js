@@ -2600,7 +2600,7 @@
     $('flat').hidden = !on;
     [...$('dims').children].forEach((b, i) => b.setAttribute('aria-pressed', !i == on));
     $('hint').textContent = on
-      ? (touchy ? 'Tap' : 'Click') + ' to drop a thing. Drag things and portals to move them.' + (touchy ? '' : ' Turn a portal with the wheel.')
+      ? (touchy ? 'Tap' : 'Click') + ' to drop a thing. Drag things and portals to move them.' + (touchy ? '' : ' Turn a portal with the wheel.') + ' The darts show the acceleration, the glow shows the tide.'
       : (touchy ? 'Tap' : 'Click') + ' a place to throw a ball there. Drag a ring to move its portal. Drag empty space to turn the view.';
     $('plan').hidden = true;
     if (on) planeTitle();
@@ -2676,7 +2676,8 @@
       ),
       slider('Opening', -1, 1, 0.05, () => paper.h, paper.wide, v => (Math.abs(v) < 0.01 ? 'straight' : Math.abs(v) > 0.99 ? 'half circle' : 'bulging')),
       slider('Gravity', 0, 20, 0.2, () => -paper.G[1], v => ((paper.G = [0, -v]), paper.refresh()), v => v.toFixed(1)),
-      slider('Speed of time', 0.1, 2, 0.05, () => time.rate, v => (time.rate = v), v => v.toFixed(2) + '×')
+      slider('Speed of time', 0.1, 2, 0.05, () => time.rate, v => (time.rate = v), v => v.toFixed(2) + '×'),
+      el('p', { className: 'note' }, 'The darts show how a body at rest accelerates. The glow shows the tide: how differently two bodies next to each other are pulled. Normal gravity has no tide, so only the ends of the portals glow.')
     );
   }
   [...$('dims').children].forEach((b, i) => {

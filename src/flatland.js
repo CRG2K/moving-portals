@@ -652,26 +652,27 @@ const Flatland = (cv, P) => {
   const at = p => [ox + p[0] * s, oy - p[1] * s],
     spot = (X, Y) => [(X - ox) / s, (oy - Y) / s];
   F.spot = spot;
-  // Dark where the pull is as in a room without portals, orange where it is stronger, blue where weaker. Every doubling is one more step.
-  const steps = m => (no(F.G) ? Math.log2(max(0.03, m) / no(F.G)) : Math.log2(1 + m));
+  // The glow shows the tide: how differently two bodies next to each other are pulled. The acceleration itself is not the same on both sides of the
+  // opening of an accelerating portal, and it vanishes for a body that falls. The tide is the same for everybody. It is zero in a room without
+  // portals, it does not change at the opening, and it grows without limit at the ends of the openings.
+  const glow = T => T / (T + 14); // from 0 to 1
   {
-    const DARK = [13, 20, 25],
-      MORE = [DARK, [66, 42, 30], [124, 64, 30], [182, 95, 36], [230, 142, 66], [250, 190, 120]],
-      LESS = [DARK, [16, 46, 65], [22, 74, 104], [34, 108, 144], [60, 140, 176]];
+    const L = [
+      [11, 17, 22],
+      [22, 40, 66],
+      [60, 62, 124],
+      [140, 84, 158],
+      [226, 130, 150],
+      [255, 206, 160],
+      [255, 246, 226]
+    ];
     for (let i = 0; i < 1024; i++) {
-      const q = (i - 512) / 100,
-        L = q < 0 ? LESS : MORE,
-        a = min(abs(q), L.length - 1.001),
+      const a = (i / 1023) * (L.length - 1.001),
         k = Math.floor(a),
         c = L[k].map((v, d) => v + (L[k + 1][d] - v) * (a - k));
       colours[i] = (255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0];
     }
   }
-  const tint = m => {
-    const q = max(-1, min(1, steps(m) / 1.5)),
-      c = q < 0 ? [128, 209, 255] : [255, 178, 102];
-    return [245, 237, 222].map((v, k) => v + (c[k] - v) * abs(q));
-  };
   const drawField = () => {
     const t0 = performance.now(),
       w = Math.round(fine),
@@ -688,9 +689,7 @@ const Flatland = (cv, P) => {
       const y = ROOM[1] - ((j + 0.5) * 2 * ROOM[1]) / h;
       for (let k = 0; k < w; k++, i++) {
         P.pullAt(f, ((k + 0.5) * 2 * ROOM[0]) / w - ROOM[0], y);
-        const [ax, ay] = P.get(),
-          m = Math.sqrt(ax * ax + ay * ay);
-        D[i] = colours[max(0, min(1023, (512 + 100 * (G ? Math.log2(max(0.03, m) / G) : Math.log2(1 + m))) | 0))];
+        D[i] = colours[(1023 * glow(P.stretch())) | 0];
       }
     }
     hot.putImageData(paint, 0, 0);
@@ -701,7 +700,7 @@ const Flatland = (cv, P) => {
     pen.imageSmoothingEnabled = true;
     pen.imageSmoothingQuality = 'high';
     pen.drawImage(heat, x0, y0, 2 * ROOM[0] * s, 2 * ROOM[1] * s);
-    // darts, sharp at the end that they point to, faint where the pull is as in a room without portals
+    // darts, sharp at the end that they point to: the acceleration of a body, longer where it is stronger
     const nx = Math.floor((2 * ROOM[0] * s) / max(17, min(30, 0.34 * s))),
       ny = Math.round((nx * ROOM[1]) / ROOM[0]),
       E = ends(),
@@ -714,20 +713,19 @@ const Flatland = (cv, P) => {
         if (!clear) continue;
         const g = P.at(f, x),
           m = no(g),
-          odd = min(1, no(add(g, F.G, -1)) / (G ? 0.5 * G : 1.5)),
           [a, b] = at(x);
         if (m < 0.05) {
           pen.fillStyle = '#f4eedd30';
           pen.fillRect(a - 1, b - 1, 2, 2);
           continue;
         }
-        const l = gap * s * min(1.25, 0.3 + 0.5 * Math.log2(1 + m / (G || 3))),
+        const l = gap * s * min(1.25, 0.65 * Math.log2(1 + m / (G || 3))),
           u = g[0] / m,
           v = -g[1] / m,
-          r = gap * s * 0.1 * (0.75 + 0.5 * odd),
+          r = min(gap * s * 0.1, l * 0.3),
           ex = a - (u * l) / 2,
           ey = b - (v * l) / 2;
-        pen.fillStyle = css(tint(m), clear * (0.2 + 0.7 * odd));
+        pen.fillStyle = `rgba(244,238,221,${clear * 0.5})`;
         pen.beginPath();
         pen.moveTo(a + (u * l) / 2, b + (v * l) / 2);
         pen.lineTo(ex - v * r, ey + u * r);
@@ -869,7 +867,7 @@ const Flatland = (cv, P) => {
     if (pointer && F.arrows && !hand) {
       const p = spot(...pointer);
       if (abs(p[0]) < ROOM[0] && abs(p[1]) < ROOM[1]) {
-        const t = 'acceleration ' + no(P.at(field, p)).toFixed(1);
+        const t = 'acceleration ' + no(P.at(field, p)).toFixed(1) + ', tide ' + P.tide(field, p).toFixed(1);
         pen.font = '600 13px Inter, system-ui, sans-serif';
         pen.textAlign = 'center';
         pen.lineWidth = 4;
