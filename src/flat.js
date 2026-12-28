@@ -44,14 +44,14 @@ const Flat = (cv, W, view) => {
       heat.width = nx;
       heat.height = nz;
     }
-    // moving portals change the field, and each picture brings a part of the places up to date
-    const parts = P.some(p => !p.g) ? 1 : 5;
-    turn = (turn + 1) % parts;
-    const due = P.filter((_, i) => i % parts == turn);
-    W.fieldsAt(due.map(p => p.x), W.fieldCut).forEach((q, i) => {
-      if (q.g.every(Number.isFinite)) due[i].g = q.g;
-      else due[i].g ||= W.G;
+    // All places are brought up to date at the same time. A slow device does it for every second or third picture.
+    if (--turn > 0 && P[0].g) return;
+    const t0 = performance.now();
+    W.fieldsAt(P.map(p => p.x), W.fieldCut).forEach((q, i) => {
+      if (q.g.every(Number.isFinite)) P[i].g = q.g;
+      else P[i].g ||= W.G;
     });
+    turn = Math.min(3, Math.ceil((performance.now() - t0) / 7));
     const I = glow.createImageData(nx, nz);
     P.forEach((p, i) => I.data.set([...colour(no(p.g)), 255], 4 * i));
     glow.putImageData(I, 0, 0);
