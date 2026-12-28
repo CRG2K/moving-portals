@@ -44,8 +44,6 @@
     play: 'M7 4l13 8-13 8z',
     pause: 'M8 5v14M16 5v14',
     tinker: 'M4 7h9M19 7h1M4 17h3M13 17h7M16 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M10 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
-    up: 'M12 19V5M6 11l6-6 6 6',
-    down: 'M12 5v14M6 13l6 6 6-6',
     bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
     pin: 'M12 21v-7M7 14h10l-2-4V4H9v6z',
@@ -99,7 +97,6 @@
     now = 0,
     edited = false,
     lastEdit = 0,
-    mode = 'free',
     glide = null;
   // Message at the top, with an optional button.
   const toast = (m, ms = 2600, label, act) => {
@@ -197,7 +194,7 @@
     Object.assign(tune, p.tune);
     if (p.scene != scene) entitle(p.scene);
     if (ride) cam.ride = W.balls.find(b => b.id == ride) || null;
-    if (ride && !cam.ride) leave();
+    if (ride && !cam.ride) land();
     same();
     view.newRoom();
     refresh();
@@ -237,6 +234,7 @@
     }
     down = no(W.G) ? unit(W.G) : [0, 0, -1];
     leave();
+    glide = null;
     select(null);
     select.t = 0;
     entitle(s);
@@ -244,8 +242,9 @@
     time.at = -1;
     setup = W.save();
     view.lens = s.lens || 1;
-    if (s.eye) Object.assign(cam, { ...structuredClone(s.eye), ride: null, w: [] });
-    else home(s);
+    home(s);
+    if (s.eye) Object.assign(cam, structuredClone(s.eye));
+    view.settle();
     now = 0;
     view.wake();
     view.newRoom();
@@ -335,7 +334,7 @@
         ? s.H.R
         : s.what == 'jet'
           ? 0.2
-          : Math.max(...W.body(s.b).map(q => no(add(q.x, W.centre(s.b), -1)) + q.r));
+          : Math.max(...W.body(s.b).map(q => no(add(W.room(q)[0], W.centre(s.b), -1)) + q.r));
   view.marked = b =>
     sel && ((sel.b && (b === sel.b || (b.part && b.part === sel.b.part))) || b === sel.H || b === sel.E);
   view.lit = k =>
@@ -451,17 +450,18 @@
       const { id, ...o } = structuredClone(s.E);
       return select({ what: 'jet', E: W.addEmitter({ ...o, at: add(s.E.at, [0.5, 0, 0]) }) });
     }
-    const L = W.body(s.b),
-      by = new Map(),
+    const by = new Map(),
       part = s.b.part && s.b.part + '+' + Math.random().toString(36).slice(2, 6),
       d = [reach(s) * 1.6 + 0.1, 0, 0.05];
-    for (const q of L) {
-      const { id, trail, x, v, hue, x0, w0, pend, run, v0, ...o } = q;
+    W.rearrange(s.b, (x, v, q) => {
+      const { id, trail, x: _, v: __, hue, x0, w0, pend, run, v0, o: ___, new: ____, ...o } = q;
       by.set(q, W.ball(add(x, d), v, hue, { ...o, part: part || undefined, wire: false }));
-    }
+      return [x, v];
+    });
     for (const l of W.links.slice())
       if (by.has(l.a) && by.has(l.b))
         W.link(by.get(l.a), by.get(l.b), l.len, { ...l, a: by.get(l.a), b: by.get(l.b), w: [] });
+    W.settle([...by.values()]);
     touch(by.get(s.b));
     select({ what: 'body', b: by.get(s.b) });
   };
@@ -640,11 +640,11 @@
           B = W.body(b),
           speed = no(
             sc(
-              B.reduce((a, q) => add(a, q.v), [0, 0, 0]),
+              B.reduce((a, q) => add(a, W.room(q)[1]), [0, 0, 0]),
               1 / B.length
             )
           ),
-          halfThrough = b.part && W.links.some(l => l.a.part == b.part && l.w.length),
+          halfThrough = b.part && W.halfway(b),
           w = halfThrough ? null : [[], [0], [1]].find(w => doorsTo(W.seen(w, c)) == w.join());
         if (w) label(add(W.seen(w, c), cam.R, b.part ? 0.32 : b.r), speed / full);
       }
@@ -659,10 +659,10 @@
         const B = W.body(b),
           c = W.centre(b),
           v = sc(
-            B.reduce((s, q) => add(s, q.v), [0, 0, 0]),
+            B.reduce((s, q) => add(s, W.room(q)[1]), [0, 0, 0]),
             1 / B.length
           );
-        if (W.links.some(l => l.a.part == b.part && l.w.length) || no(v) < 0.2 || no(add(c, m.c, -1)) > 5) continue;
+        if (W.halfway(b) || no(v) < 0.2 || no(add(c, m.c, -1)) > 5) continue;
         const e = sc(n, Math.sign(dot(v, n))),
           s = view.toScreen(add(c, cam.R, 0.4)),
           z = view.toScreen(add(m.c, e, 3.4));
@@ -804,11 +804,8 @@
     if (s.what == 'wheel') s.H.c = add(s.H.c, d);
     else if (s.what == 'jet') s.E.at = add(s.E.at, d);
     else {
-      for (const q of W.body(s.b)) {
-        q.x = add(q.x, d).map((v, i) => Math.max(-W.ROOM[i] + q.r, Math.min(W.ROOM[i] - q.r, v)));
-        q.v = [0, 0, 0];
-        q.trail = [];
-      }
+      W.rearrange(s.b, x => [add(x, d), [0, 0, 0]]);
+      for (const q of W.body(s.b)) q.trail = [];
       W.wake();
     }
   };
@@ -891,7 +888,7 @@
       if (time.paused) {
         // while time stands still, the body moves directly
         const H = W.hands.get(p.id);
-        if (H) shiftBody({ what: 'body', b: h.b }, add(W.along(H.w, H.raw), h.b.x, -1));
+        if (H) shiftBody({ what: 'body', b: h.b }, add(W.along(W.out(h.b.x), W.along(H.w, H.raw)), W.room(h.b)[0], -1));
       }
       return;
     }
@@ -985,7 +982,7 @@
       ['ring', 'Orange portal here', () => portal(0), 'var(--orange)'],
       ['ring', 'Blue portal here', () => portal(1), 'var(--blue)'],
       [tune.kind, THINGS[tune.kind].name + ' here', () => put(tune.kind, q.y, n)],
-      ['eye', 'Look from here', () => glideTo(add(q.y, n, 1.1), cam.f, 1.5)]
+      ['eye', 'Center the view here', () => glideTo(q.y)]
     ];
     if (W.balls.length + W.wheels.length + W.emitters.length) items.push(['bin', 'Clear the room', clear]);
     m.replaceChildren(
@@ -1071,7 +1068,7 @@
         job: 'wait'
       };
     pts.set(p.id, p);
-    glide = null;
+    stay();
     $('hint').classList.remove('on');
     const others = [...pts.values()].filter(q => q !== p);
     if (others.length) {
@@ -1085,12 +1082,12 @@
       pair = null;
       return;
     }
-    if (e.button == 2) {
-      p.job = 'eye';
+    if (e.button == 2 || e.shiftKey) {
+      p.job = 'pan';
       return;
     }
     if (e.button == 1) {
-      p.job = 'pan';
+      p.job = 'look';
       return;
     }
     if (!e.altKey) {
@@ -1153,7 +1150,7 @@
             drag(f);
           }
         } else {
-          zoomAt(q.x, q.y, pair.d / q.d);
+          view.zoom(pair.d / q.d);
           pan(q.x - pair.x, q.y - pair.y);
         }
       }
@@ -1167,9 +1164,8 @@
     }
     if (p.job == 'drag') drag(p);
     else if (p.job == 'handle') useHandle(p);
-    else if (p.job == 'look') view.turn(-dx * 0.0065, dy * 0.0055, mode != 'fly');
-    else if (p.job == 'eye' && p.far > 4) view.turn(-dx * 0.004, dy * 0.004, !!cam.ride);
-    else if (p.job == 'pan') pan(dx, dy);
+    else if (p.job == 'look') circle(dx, dy);
+    else if (p.job == 'pan' && p.far > 4) pan(dx, dy);
   };
   const lift = (e, ok) => {
     const p = pts.get(e.pointerId);
@@ -1189,8 +1185,8 @@
       refresh();
     }
     if (!ok) return;
-    if (p.job == 'eye' && p.far <= 4) return openMenu(p.X, p.Y);
-    if (p.job != 'wait') return;
+    if (p.button == 2 && p.far <= 4) return openMenu(p.X, p.Y);
+    if (p.job != 'wait' || !p.hit) return;
     // a tap on something seen through a portal is a throw into this portal
     let s = p.hit.w.length ? null : keyOf(p.hit);
     // a second click at once throws again, even with the last ball still under the finger
@@ -1217,60 +1213,46 @@
       if (p) {
         p.depth -= d * 0.004;
         drag(p);
-      } else if (e.ctrlKey || !e.shiftKey) zoomAt(e.clientX, e.clientY, Math.exp(d * 0.0012));
+      } else if (e.ctrlKey || !e.shiftKey) {
+        stay();
+        view.zoom(Math.exp(d * 0.0012));
+      }
     },
     { passive: false }
   );
   // Camera.
-  const zoomAt = (X, Y, f) => {
-    if (cam.ride) {
-      cam.dist = Math.max(0.35, Math.min(14, cam.dist * f));
-      return;
-    }
-    const [, d] = view.ray(X, Y),
-      D = cam.dist,
-      to = Math.max(0.6, Math.min(30, D * f));
-    // close to the point ahead, the camera keeps moving forwards, through a portal too
-    const step = to > D * f ? D * (1 - f) : D - to;
-    cam.dist = to;
-    if (view.fly(sc(d, step / Math.max(0.3, dot(d, cam.f)))).length) buzz(10);
+  // A drag over the whole height of the picture is a full turn.
+  const circle = (dx, dy) => {
+    const k = TAU / view.size()[1];
+    view.turn(-dx * k, dy * k);
   };
+  // The point ahead stays under the finger.
   const pan = (dx, dy) => {
-    if (cam.ride) return;
-    const k = Math.max(1.5, cam.dist) / view.foc();
-    view.fly(add(sc(cam.R, -dx * k), cam.U, dy * k), false);
+    const k = cam.dist / view.foc();
+    if (!cam.ride) view.pan(-dx * k, dy * k);
   };
-  // Axis and angle of the turn from f0 to f1. For opposite directions the camera turns around its upright axis.
-  const begin = q => {
-    const x = cr(q.f0, q.f1),
-      s = no(x);
-    q.angle = Math.atan2(s, dot(q.f0, q.f1));
-    q.axis = s > 0.05 ? unit(x) : cam.U.slice();
-    if (s <= 0.05 && dot(q.f0, q.f1) > 0) q.angle = 0;
-    q.R0 = cam.R.slice();
-  };
-  const glideTo = (at, f, dist, time = 0.7) => {
+  // Moves the camera smoothly until it looks at the point c.
+  const glideTo = (c, { yaw, pitch } = view.angles(), dist = cam.dist, time = 0.7) => {
     leave();
-    glide = { t: 0, time, a: cam.at.slice(), b: at, f0: cam.f.slice(), f1: unit(f), d0: cam.dist, d1: dist };
-    begin(glide);
+    const from = { c: view.ahead(), ...view.angles(), dist: cam.dist };
+    yaw = from.yaw + yaw - from.yaw - TAU * Math.round((yaw - from.yaw) / TAU);
+    glide = { t: 0, time, from, to: { c, yaw, pitch, dist, roll: 0 } };
   };
-  const focus = s => {
-    if (!s) return glideHome();
-    const c = centre(s).slice(),
-      D = Math.max(1.4, reach(s) * 3.6);
-    glideTo(add(c, cam.f, -D), cam.f, D);
-  };
+  const focus = s => (s ? glideTo(centre(s).slice(), undefined, Math.max(1.4, reach(s) * 3.6)) : glideHome());
   const home = s => {
     const [yaw, pitch, zoom] = s.view || [0.32, 0.44, 1];
     view.home(yaw, pitch, zoom * (innerHeight > innerWidth ? s.tall || 1 : 1), s.look);
   };
   const glideHome = time => {
+    leave();
     const keep = { ...cam };
     home(scene);
-    const to = { at: cam.at, f: cam.f, dist: cam.dist };
+    const c = view.ahead(),
+      a = view.angles(),
+      D = cam.dist;
     Object.assign(cam, keep);
     view.lens = scene.lens || 1;
-    glideTo(to.at, to.f, to.dist, time);
+    glideTo(c, a, D, time);
   };
   // Places that a portal passes during its motion.
   const route = k => {
@@ -1288,7 +1270,7 @@
   };
   // The shift ends when the panel closes, so the camera stays where it was.
   const bring = () => {
-    if (!sel || cam.ride || pts.size || mode == 'fly') return;
+    if (!sel || cam.ride || pts.size) return;
     const c = sel.what == 'portal' ? W.mouths[sel.k].goal.c : centre(sel),
       s = view.toScreen(c),
       [w, h] = view.size(),
@@ -1315,147 +1297,66 @@
       n = [g.Q[2], g.Q[5], g.Q[8]],
       d = add(g.c, cam.at, -1),
       flat = dot(unit(d), n),
-      fly = () => (glide = { t: 0, to: k, push: 30, then: () => glideHome(1.4) });
-    // seen from the side, it first moves in front of the opening
-    if (Math.abs(flat) < 0.4) {
-      const at = add(add(g.c, n, flat > 0 ? -1.8 : 1.8), d, -1.2 / no(d));
-      glideTo(at, add(g.c, at, -1), 2);
-    } else glideTo(cam.at.slice(), d, no(d), 0.4);
-    glide.then = fly;
+      // seen from the side, it first moves in front of the opening
+      e = Math.abs(flat) < 0.4 ? add(sc(n, flat > 0 ? 1.8 : -1.8), d, 1.2 / no(d)) : d;
+    glideTo(g.c, { yaw: Math.atan2(-e[0], e[1]), pitch: Math.asin(-e[2] / no(e)) }, no(e), 0.6);
+    glide.then = () => {
+      cam.loose = true;
+      glide = { t: 0, to: k, left: 30 };
+    };
   };
-  // Turns the camera by the smallest angle until it looks along f.
-  const face = f => {
-    const x = cr(cam.f, f),
-      s = no(x);
-    if (s < 1e-6) return;
-    const R = turn(sc(x, 1 / s), Math.atan2(s, dot(cam.f, f)));
-    cam.f = mv(R, cam.f);
-    cam.R = mv(R, cam.R);
-    cam.U = cr(cam.R, cam.f);
+  // One step of the flight. After the opening it goes on for a short way.
+  const flight = dt => {
+    const d = add(W.mouths[glide.to].c, cam.at, -1),
+      L = no(d),
+      behind = glide.left < 1;
+    if (!behind) {
+      cam.dist = Math.max(2, L);
+      if (L > 0.4) view.face(unit(d)); // the portal can move meanwhile
+    }
+    const step = Math.min(glide.left, dt * (behind ? 2.4 : Math.max(2.4, Math.min(8, 2.6 * L))));
+    glide.left -= step;
+    if (view.fly(sc(cam.f, step))) {
+      buzz(10);
+      glide.left = 0.8;
+    }
+    if (glide.left <= 0 || glide.t > 6) glideHome(1.4);
   };
   const glideOn = dt => {
     if (!glide) return;
     glide.t += dt;
-    if (glide.push) {
-      const L = glide.to >= 0 ? add(W.mouths[glide.to].c, cam.at, -1) : null;
-      if (L && no(L) > 0.4) face(unit(L)); // the portal can move meanwhile
-      const d = Math.min(glide.push, dt * (L ? Math.max(2.4, Math.min(8, 2.6 * no(L))) : 2.4));
-      glide.push -= d;
-      if (view.fly(sc(cam.f, d)).length) Object.assign(glide, { push: 0.8, to: -1 });
-      if (glide.push <= 0 || glide.t > 6) {
-        const then = glide.then;
-        glide = null;
-        then?.();
-      }
-      return;
-    }
-    const u = smooth(glide.t / glide.time),
-      R = turn(glide.axis, glide.angle * u);
-    if (glide.angle) {
-      cam.f = mv(R, glide.f0);
-      cam.R = mv(R, glide.R0);
-      cam.U = cr(cam.R, cam.f);
-    }
-    cam.at = add(sc(glide.a, 1 - u), glide.b, u);
-    cam.dist = glide.d0 + (glide.d1 - glide.d0) * u;
-    if (u >= 1) {
-      const then = glide.then;
-      glide = null;
-      then?.();
-    }
-  };
-  const setMode = m => {
-    mode = m;
-    $('stick').hidden = $('lift').hidden = m != 'fly' || !(touchy || !wide.matches);
-    $('leave').hidden = m == 'free';
-    $('leave').textContent = m == 'ride' ? 'Stop riding' : 'Back to the whole room';
-  };
-  const leave = () => {
-    if (cam.ride) {
-      cam.ride = null;
-      cam.w = [];
-      cam.dist = Math.max(cam.dist, 2);
-    }
-    setMode('free');
-  };
-  $('leave').onclick = () => {
-    const far = mode == 'fly';
-    leave();
-    if (far) glideHome();
-  };
-  const ride = b => {
-    leave();
-    select(null);
-    cam.ride = b;
-    cam.dist = 2.2;
-    setMode('ride');
-  };
-  // Flies into the room, to a place with both portals in view.
-  const flyIn = () => {
-    show(null);
-    const [a, b] = W.mouths.map(g => g.c),
-      c = sc(add(a, b), 0.5),
-      f = unit([cam.f[0], cam.f[1], -0.15]),
-      d = Math.max(2.6, 1.5 * no(add(a, b, -1)));
-    glideTo(
-      add(c, f, -d).map((v, i) => Math.max(0.4 - W.ROOM[i], Math.min(W.ROOM[i] - 0.4, v))),
-      f,
-      1.5
-    );
-    setMode('fly');
-    // once: there is nothing on the screen that shows these keys
-    if (wide.matches && !touchy && !read('flown', 0)) {
-      write('flown', 1);
-      toast('Press W, A, S and D to move, and drag to look around.', 4000);
-    }
-  };
-  const stick = { x: 0, y: 0, z: 0 };
-  {
-    const S = $('stick'),
-      K = S.firstElementChild,
-      set = e => {
-        const r = S.getBoundingClientRect();
-        let x = (e.clientX - r.x - r.width / 2) / 44,
-          y = (e.clientY - r.y - r.height / 2) / 44;
-        const l = Math.max(1, Math.hypot(x, y));
-        stick.x = x / l;
-        stick.y = -y / l;
-        K.style.transform = `translate(${(x / l) * 40}px,${(y / l) * 40}px)`;
-      },
-      end = () => {
-        stick.x = stick.y = 0;
-        K.style.transform = '';
-      };
-    S.onpointerdown = e => {
-      e.preventDefault();
-      S.setPointerCapture(e.pointerId);
-      set(e);
-    };
-    S.onpointermove = e => e.buttons && set(e);
-    S.onpointerup = S.onpointercancel = end;
-    for (const [id, z] of [
-      ['up', 1],
-      ['down', -1]
-    ]) {
-      $(id).append(icon(id));
-      $(id).onpointerdown = e => {
-        e.preventDefault();
-        stick.z = z;
-      };
-      $(id).onpointerup = $(id).onpointercancel = $(id).onpointerleave = () => (stick.z = 0);
-    }
-  }
-  const walk = dt => {
-    const k = n => (keys.has(n) ? 1 : 0),
-      x = k('KeyD') - k('KeyA') + stick.x,
-      y = k('KeyW') - k('KeyS') + stick.y,
-      z = k('KeyE') - k('KeyQ') + stick.z,
-      fast = keys.has('Shift') ? 3 : 1;
-    if (!x && !y && !z) return;
+    if (glide.left) return flight(dt);
+    const { from, to, then } = glide,
+      u = smooth(glide.t / glide.time),
+      at = n => from[n] + (to[n] - from[n]) * u;
+    view.stand(add(sc(from.c, 1 - u), to.c, u), at('yaw'), at('pitch'), at('dist'), at('roll'));
+    if (u < 1) return;
     glide = null;
-    if (cam.ride) leave();
-    const d = add(add(sc(cam.f, y), cam.R, x), cam.U, z);
-    if (view.fly(sc(d, 4 * fast * dt)).length) buzz(10);
+    then?.();
+  };
+  // Circles around the thing b while it moves.
+  const ride = b => {
+    select(null);
+    glide = null;
+    view.ride(b, 2.2);
+    $('leave').hidden = false;
+  };
+  // Stops following a thing, or flying, at once.
+  const leave = () => {
+    cam.ride = null;
+    cam.loose = false;
+    $('leave').hidden = true;
+  };
+  // The same, and the camera circles around the place ahead of it, if it looks into the room.
+  const land = () => {
+    leave();
+    if (!view.settle()) glideHome();
+  };
+  $('leave').onclick = land;
+  // Stops a movement of the camera where it is.
+  const stay = () => {
+    glide = null;
+    if (cam.loose && !cam.ride) land();
   };
   // Time.
   const setPaused = on => {
@@ -1492,7 +1393,7 @@
     same();
     if (cam.ride) {
       cam.ride = W.balls.find(b => b.id == cam.ride.id) || null;
-      if (!cam.ride) leave();
+      if (!cam.ride) land();
     }
     view.newRoom();
     dress();
@@ -1883,8 +1784,7 @@
         note: 'The arrows show which way things fall. Red means a strong pull, and a dot means none.'
       }),
       buttons([
-        ['Fly around', flyIn, 'eye'],
-        ['Whole room', () => (show(null), leave(), glideHome()), 'again']
+        ['Whole room', () => (show(null), glideHome()), 'again']
       ]),
       row({
         name: 'Trails',
@@ -1966,7 +1866,7 @@
     const b = sel.b;
     body.append(
       buttons([
-        ['Ride', () => ride(b), 'eye'],
+        ['Follow', () => ride(b), 'eye'],
         ['Freeze', () => freeze(b), 'pin', { on: () => b.pin }],
         ...(b.part && !b.soft ? [turnIt] : []),
         copy,
@@ -2172,15 +2072,11 @@
     for (const [k, t] of [
       ['Click', 'throw a toy at the pointer'],
       ['Double-click', 'open the settings of a thing'],
-      ['Drag', 'move a thing, or look around'],
+      ['Drag', 'move a thing, or turn the view'],
       ['Right-click', 'put something at the pointer'],
-      ['Right-drag', 'look around without moving'],
-      ['Middle-drag', 'shift the view'],
+      ['Right-drag', 'shift the view, as with Shift and drag'],
       ['Wheel', 'zoom, or move a dragged thing nearer or farther'],
-      ['W A S D', 'fly around'],
-      ['Q E', 'fly down or up'],
-      ['Shift', 'fly faster'],
-      ['F', 'move the camera to the selected thing'],
+      ['F', 'center the view on the selected thing'],
       ['Home', 'show the whole room'],
       ['Space', 'pause or play'],
       ['. ,', 'go one step forward or back'],
@@ -2346,8 +2242,7 @@
         panel,
         view.arrows,
         undos.length > 0,
-        redos.length > 0,
-        mode
+        redos.length > 0
       ].join();
     if (key == dressed) return;
     dressed = key;
@@ -2698,7 +2593,7 @@
       if (closeMenu()) return;
       if (!$('lib').hidden) return openLib(false);
       if (document.body.classList.contains('bare')) return bare(false);
-      if (cam.ride) return leave();
+      if (cam.ride) return land();
       if (sel) return select(null);
       return show(null);
     }
@@ -2710,10 +2605,6 @@
       else if (c == 'KeyS') keep();
       else return;
       e.preventDefault();
-      return;
-    }
-    if (/^Key[WASDQE]$/.test(c)) {
-      keys.add(c);
       return;
     }
     if (e.repeat && c != 'Period' && c != 'Comma') return e.preventDefault();
@@ -2728,22 +2619,19 @@
     } else if (c == 'Delete' || c == 'Backspace') {
       if (sel?.what != 'portal') erase(sel);
     } else if (c == 'KeyF') focus(sel);
-    else if (c == 'Home') {
-      leave();
-      glideHome();
-    } else if (c == 'KeyG') setArrows(!view.arrows);
+    else if (c == 'Home') glideHome();
+    else if (c == 'KeyG') setArrows(!view.arrows);
     else if (c == 'KeyH') bare(!document.body.classList.contains('bare'));
-    else if (/^Arrow/.test(c))
+    else if (/^Arrow/.test(c)) {
+      stay();
       view.turn(
         c == 'ArrowLeft' ? 0.12 : c == 'ArrowRight' ? -0.12 : 0,
-        c == 'ArrowUp' ? 0.1 : c == 'ArrowDown' ? -0.1 : 0,
-        true
+        c == 'ArrowUp' ? 0.1 : c == 'ArrowDown' ? -0.1 : 0
       );
-    else return;
+    } else return;
     e.preventDefault();
   });
   addEventListener('keyup', e => {
-    keys.delete(e.code);
     keys.delete(e.key);
   });
   addEventListener('blur', () => keys.clear());
@@ -2754,7 +2642,6 @@
     { passive: true }
   );
   W.onpass = (b, k) => {
-    if (b === cam.ride) W.endMoved(cam.w, k, false);
     if (b.thrown && !b.felt) {
       b.felt = 1;
       buzz(8);
@@ -2771,15 +2658,15 @@
     view.paused = time.paused;
     view.render(dt);
     drawHandles();
-    const talk = !edited && mode == 'free' && !panel;
+    const talk = !edited && !cam.ride && !panel;
     $('say').style.opacity = talk && scene.say ? 1 : 0;
-    $('hint').classList.toggle('on', mode == 'free' && !edited && now > 0.3 && now < 14 && !sel && !panel && !seen);
+    $('hint').classList.toggle('on', !cam.ride && !edited && now > 0.3 && now < 14 && !sel && !panel && !seen);
   };
   const alive = dt => {
     now += dt;
     if (sel && sel.b && (sel.b.gone || !W.balls.includes(sel.b))) select(null);
+    if (cam.ride && (cam.ride.gone || !W.balls.includes(cam.ride))) land();
     glideOn(dt);
-    walk(dt);
     // a dragged thing stays under the finger while the camera moves
     for (const p of pts.values()) if (p.job == 'drag') drag(p);
   };
@@ -2788,7 +2675,7 @@
     el('br'),
     'Drag a ring to move its portal. ',
     el('br'),
-    'Drag empty space to look around.'
+    'Drag empty space to turn the view.'
   );
   let last = 0,
     slow = 16,
@@ -2869,7 +2756,12 @@
         frame(t);
       });
     cv.addEventListener('webglcontextlost', e => e.preventDefault());
+    let losses = 0;
     cv.addEventListener('webglcontextrestored', () => {
+      if (++losses > 2) {
+        $('msg').textContent = 'The graphics of this browser stopped several times. Please reload the page or try another browser.';
+        return;
+      }
       view.start();
       run();
     });

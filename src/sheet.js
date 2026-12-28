@@ -135,7 +135,7 @@ const Sheet = (root, D, icon) => {
       eye: [0.3, -0.5],
       zoom: 1.02,
       spin: true,
-      arrows: 'space',
+      arrows: 'turn',
       state: t => {
         const s = { c: REST, a: [0, spun(t)], w: [0, SPIN * soft((t - 1.5) / 4)], time: t };
         return { ...s, things: D.turn.cubes.map((c, i) => along(s, c.path, t - c.from, i ? { hue: VIOLET } : {})) };
@@ -143,8 +143,8 @@ const Sheet = (root, D, icon) => {
       say: t =>
         t < 1.5
           ? 'Both portals are at rest, as in “Gluing”.'
-          : t < 5.5
-            ? 'Now the orange portal starts to spin like a coin and pulls the sheet along. The arrows show how space moves.'
+          : t < 10
+            ? 'The orange portal spins like a coin. Round arrows show how a floating cube starts to turn: near orange the same way at half the speed, near blue the other way, far away not at all.'
             : 'After one turn the sheet has become its mirror image and shows its other side. After two turns it looks the same as before. On the way it stretches near the portals and passes through itself.'
     },
     {
@@ -380,12 +380,24 @@ const Sheet = (root, D, icon) => {
 
   // Arrows. A spot has a place in the room and a size, and never crosses a door: around each portal the spots belong to the
   // portal and move with it, and elsewhere they rest in the room. Where the two kinds meet they shrink to nothing.
-  const GRID = [],
-    NEAR = [];
-  for (let x = -5.4; x < 5.6; x += 0.45) for (let y = -2.7; y < 2.8; y += 0.45) GRID.push([x, y]);
-  for (let x = -1.575; x < 1.7; x += 0.45)
-    for (let y = -1.575; y < 1.7; y += 0.45) if (Math.hypot(x, y) < 1.75) NEAR.push([x, y]);
-  const MOST = 9 * (GRID.length + 2 * NEAR.length),
+  const rows = (d, m) => Array.from({ length: 2 * m + 1 }, (_, i) => (i - m) * d),
+    FINE = {
+      grid: rows(0.45, 12).flatMap(x => rows(0.45, 6).map(y => [x, y])),
+      near: rows(0.45, 3.5)
+        .flatMap(x => rows(0.45, 3.5).map(y => [x, y]))
+        .filter(p => Math.hypot(...p) < 1.75)
+    },
+    // The round arrows are larger. Their portals only turn, so none of these spots comes close to another one.
+    COARSE = {
+      grid: rows(0.6, 9)
+        .flatMap(x => rows(0.6, 4).map(y => [x, y]))
+        .filter(([x, y]) => Math.hypot(Math.abs(x) - D0 / 2, y) > 1.85),
+      near: rows(0.6, 2.5)
+        .flatMap(x => rows(0.6, 2.5).map(y => [x, y]))
+        .filter(p => Math.hypot(...p) < 1.55)
+    },
+    CORNERS = 72, // most corners of a mark
+    MOST = CORNERS * (FINE.grid.length + 2 * FINE.near.length),
     flatArrows = new Float32Array(6 * MOST),
     sheetArrows = new Float32Array(6 * MOST);
   let solver = null,
@@ -407,23 +419,26 @@ const Sheet = (root, D, icon) => {
         m: 1,
         I: 1
       }));
+  // The places of the spots around the two portals
+  const beside = (s, near) =>
+    [0, 1].flatMap(k =>
+      near.map(([x, y]) => {
+        const c = Math.cos(s.a[k]),
+          n = Math.sin(s.a[k]);
+        return [s.c[k] + x * c - y * n, x * n + y * c];
+      })
+    );
   const spots = s => {
-    if (cur.arrows == 'pull') return GRID.map(([x, y]) => [x, y, 1]);
     const L = [];
-    for (const [x, y] of GRID) {
+    for (const [x, y] of FINE.grid) {
       // the size: gone near a portal
       const f = Math.min(...[0, 1].map(k => soft((Math.hypot(x - s.c[k], y) - 1.55) / 0.35)));
       if (f > 0.01) L.push([x, y, f]);
     }
-    for (const k of [0, 1])
-      for (const [x, y] of NEAR) {
-        const c = Math.cos(s.a[k]),
-          n = Math.sin(s.a[k]),
-          X = s.c[k] + x * c - y * n,
-          f = soft((1.8 - Math.hypot(x, y)) / 0.35) * soft((EDGE - Math.abs(X)) / 0.3);
-        // on the glued sheet the middle between the portals stays free
-        if (f > 0.01) L.push([X, x * n + y * c, f]);
-      }
+    beside(s, FINE.near).forEach(([x, y], i) => {
+      const f = soft((1.8 - Math.hypot(...FINE.near[i % FINE.near.length])) / 0.35) * soft((EDGE - Math.abs(x)) / 0.3);
+      if (f > 0.01) L.push([x, y, f]);
+    });
     return L;
   };
   // the outline of an arrow along and across: a shaft and a head, or a dot; l is its length, z the size of its surroundings
@@ -437,26 +452,106 @@ const Sheet = (root, D, icon) => {
       ? [-t, -w, t - h, -w, t - h, w, -t, -w, t - h, w, -t, w, t - h, -3 * w * big - w, t, 0, t - h, 3 * w * big + w]
       : [-e, -e, e, -e, e, e, -e, -e, e, e, -e, e, 0, 0, 0, 0, 0, 0];
   };
+  // A round arrow. It goes around its middle by the angle `way`, `at` is the angle where it starts, and z is the size of its
+  // surroundings. For a small angle it shrinks to a dot.
+  const round = (way, at, z) => {
+    const n = 11,
+      big = clamp((Math.abs(way) - 0.1) / 2, 0, 1),
+      R = 0.4 * z,
+      w = 0.055 * z,
+      head = Math.sign(way) * Math.min(0.75, 0.45 * Math.abs(way)), // the angle taken by the head
+      P = (r, f) => [r * Math.cos(f), r * Math.sin(f)],
+      out = [];
+    if (!big) return outline(0, z);
+    for (let i = 0; i < n; i++) {
+      const [f, g] = [i, i + 1].map(j => at + ((way - head) * j) / n),
+        [a, b, c, d] = [P(R - w, f), P(R + w, f), P(R + w, g), P(R - w, g)];
+      out.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    const f = at + way - head;
+    out.push(...P(R - w - 2.8 * w * big, f), ...P(R + w + 2.8 * w * big, f), ...P(R, at + way));
+    return out;
+  };
   const put = (T, n, shape, cx, cy, heat, at) => {
-    for (let e = 0; e < 9; e++) {
+    const N = shape.length / 2;
+    for (let e = 0; e < N; e++) {
       const a = shape[2 * e],
         b = shape[2 * e + 1],
-        o = 6 * (9 * n + e);
+        o = 6 * (n + e);
       at(T, o, a * cx - b * cy, a * cy + b * cx);
       T[o + 5] = heat;
     }
+    return n + N;
+  };
+  // The turning rate of space next to a spinning portal, at every spot and in units of the rate of the portal, for the angles
+  // 2 PI j / TURNS of the portal, and how far space has turned there since the angle 0. Both depend on the angle only. Space
+  // turns at the rate -w in the room, and the slice is seen from the side to which its turns are counted.
+  const TURNS = 24,
+    rounds = s => [...COARSE.grid, ...beside(s, COARSE.near)];
+  let turned = null;
+  const turning = a => {
+    solver ||= Field(4, 6, 12);
+    turned ||= (() => {
+      const at = j => ({ c: REST, a: [0, (TAU * j) / TURNS], v: [0, 0], w: [0, 1] }),
+        rate = Array.from({ length: TURNS }, (_, j) => {
+          const S = solver.now(mouths(at(j)), Z, 0);
+          return Float32Array.from(rounds(at(j)), ([x, y]) => solver.field(S, [x, 0, y]).w[1]);
+        }),
+        sum = [new Float32Array(rate[0].length)];
+      rate.forEach((r, j) => sum.push(r.map((v, i) => sum[j][i] + ((v + rate[(j + 1) % TURNS][i]) * PI) / TURNS)));
+      return { rate, sum };
+    })();
+    const { rate, sum } = turned,
+      laps = Math.floor(a / TAU),
+      f = (a / TAU - laps) * TURNS,
+      j = Math.min(TURNS - 1, Math.floor(f)),
+      q = f - j,
+      h = TAU / TURNS;
+    return i => {
+      const [r, s] = [rate[j][i], rate[(j + 1) % TURNS][i]],
+        [b, c] = [sum[j][i], sum[j + 1][i]];
+      return [
+        r + (s - r) * q,
+        // a cubic curve with the known values and slopes
+        laps * sum[TURNS][i] + b + (c - b) * q * q * (3 - 2 * q) + h * q * (1 - q) * (r * (1 - q) - s * q)
+      ];
+    };
   };
   const aim = s => {
+    inFlat = onSheet = 0;
+    // a mark at the place x, y with the size f; [cx, cy] is where the shape's first axis points
+    const mark = (x, y, shape, cx, cy, heat) => {
+      inFlat = put(flatArrows, inFlat, shape, cx, cy, heat, (T, o, p, q) => {
+        T[o + 3] = x + p;
+        T[o + 4] = y + q;
+      });
+      const at = lay(s, x, y);
+      if (!at) return;
+      const [P, U, W] = at;
+      onSheet = put(sheetArrows, onSheet, shape, cx, cy, heat, (T, o, p, q) => {
+        for (let e = 0; e < 3; e++) T[o + e] = P[e] + p * U[e] + q * W[e];
+      });
+    };
+    if (cur.arrows == 'turn') {
+      const all = turning(s.a[1] + again * SPIN * (cur.T - cur.loop)),
+        full = s.w[1] / SPIN;
+      // an arrow at half the rate of the portal goes almost all the way round, and slow ones are still seen
+      rounds(s).forEach(([x, y], i) => {
+        const [rate, start] = all(i),
+          q = Math.tanh((rate * full) / 0.18);
+        mark(x, y, round(5.2 * q, start, 0.6), 1, 0, q);
+      });
+      return;
+    }
     solver ||= Field(4, 6, 12);
     const pull = cur.arrows == 'pull',
       S = pull && pulls ? null : solver.now(mouths(s), pull ? [-1, 0, 0] : Z, 0),
-      L = spots(s);
+      L = pull ? FINE.grid.map(([x, y]) => [x, y, 1]) : spots(s);
     if (pull && !pulls)
       pulls = L.map(([x, y]) => {
         const { g } = solver.field(S, [x, 0, y]);
         return [0.55 * (g[0] - 1), 0.55 * g[2]]; // the solver leaves out the gravity far away
       });
-    inFlat = onSheet = 0;
     L.forEach(([x, y, f], i) => {
       let v;
       if (pull) v = s.height == 2 ? [-0.55, 0] : pulls[i];
@@ -465,20 +560,8 @@ const Sheet = (root, D, icon) => {
         v = [-A[0], -A[2]];
       }
       const n = Math.hypot(v[0], v[1]) || 1e-9,
-        z = 0.45 * f,
-        shape = outline(0.93 * z * Math.tanh(n / 0.55), z),
-        heat = clamp((n - 0.12) / 0.6, 0, 1),
-        [cx, cy] = [v[0] / n, v[1] / n];
-      put(flatArrows, inFlat++, shape, cx, cy, heat, (T, o, p, q) => {
-        T[o + 3] = x + p;
-        T[o + 4] = y + q;
-      });
-      const at = lay(s, x, y);
-      if (!at) return;
-      const [P, U, W] = at;
-      put(sheetArrows, onSheet++, shape, cx, cy, heat, (T, o, p, q) => {
-        for (let e = 0; e < 3; e++) T[o + e] = P[e] + p * U[e] + q * W[e];
-      });
+        z = 0.45 * f;
+      mark(x, y, outline(0.93 * z * Math.tanh(n / 0.55), z), v[0] / n, v[1] / n, clamp((n - 0.12) / 0.6, 0, 1));
     });
   };
 
@@ -514,7 +597,7 @@ void main(){
     AV = `#version 300 es
 in vec3 p;in vec2 x;in float f;uniform mat4 view;uniform float flat_;out float a;void main(){gl_Position=view*vec4(flat_>.5?vec3(x,0.):p,1.);gl_Position.z-=.012*gl_Position.w;a=f;}`,
     AF = `#version 300 es
-precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.23),vec3(.88,.14,.08),a),1);}`;
+precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.23),a<0.?vec3(.02,.3,.85):vec3(.88,.14,.08),abs(a)),1);}`;
   const cv = $('canvas');
   let gl = null,
     prog,
@@ -565,6 +648,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
     time = 0,
     other = false,
     playing = true,
+    again = 0, // how often the film has gone back to `loop`, so that the round arrows go on turning
     yaw = 0,
     pitch = 0,
     seen = '';
@@ -736,7 +820,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
           flat ? flatArrows : sheetArrows,
           gl.DYNAMIC_DRAW,
           0,
-          54 * (flat ? inFlat : onSheet)
+          6 * (flat ? inFlat : onSheet)
         );
         attribs(
           darts.p,
@@ -749,7 +833,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
         );
         gl.uniformMatrix4fv(darts.u('view'), false, m);
         gl.uniform1f(darts.u('flat_'), +flat);
-        gl.drawArrays(gl.TRIANGLES, 0, 9 * (flat ? inFlat : onSheet));
+        gl.drawArrays(gl.TRIANGLES, 0, flat ? inFlat : onSheet);
       }
     }
     cv.style.opacity = cur.fade && other ? soft(Math.min(time, cur.T - time) / 0.35) : 1;
@@ -784,7 +868,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
   };
   const go = s => {
     cur = s;
-    time = 0;
+    time = again = 0;
     other = false;
     playing = true;
     [yaw, pitch] = s.eye;
@@ -795,7 +879,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
   $('.tabs').append(...LIST.map(s => button(s.name, () => go(s))));
   $('.play').onclick = () => {
     playing = !playing;
-    if (playing && time >= cur.T - 0.02) time = 0;
+    if (playing && time >= cur.T - 0.02) time = again = 0;
     dress();
   };
   const range = $('input');
@@ -803,6 +887,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
     playing = false;
     range.moving = true;
     time = (range.value / 1000) * cur.T;
+    again = 0;
     dress();
     draw();
     range.moving = false;
@@ -840,7 +925,10 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
       last = now;
       if (playing) {
         time += dt;
-        if (time > cur.T) time = cur.loop ? time - cur.T + cur.loop : 0;
+        if (time > cur.T) {
+          time = cur.loop ? time - cur.T + cur.loop : 0;
+          again += +!!cur.loop;
+        }
       } else if (cv.width == Math.round(cv.clientWidth * Math.min(devicePixelRatio || 1, 2))) return;
       draw();
     },
@@ -850,6 +938,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
       if (s != cur) go(s);
       playing = false;
       time = t;
+      again = 0;
       if (other != o) choose(o);
       if (eye) [yaw, pitch] = eye;
       dress();

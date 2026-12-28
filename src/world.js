@@ -133,8 +133,8 @@ const World = (fields, core) => {
     };
   W.seen = (w, x) => seen(W.mouths, w, x);
   W.along = (w, x) => along(W.mouths, w, x);
-  // Doors crossed by the straight way from x0 to x1, while the mouths move from g0 to their present places.
-  W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.cut, W.cut);
+  // Doors crossed by the straight way from x0 to x1 in room coordinates, while the mouths move from g0 to their present places.
+  W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.fieldCut, W.fieldCut);
   // The walls and everything else that is fixed in the room is given in room coordinates, where the doors are the flattest ones
   // (angle W.fieldCut). Bodies are given in the coordinates that belong to the present doors (angle W.cut). The two differ only
   // for places between the flattest door and the present one. `into` lists the doors that lead from the room coordinates x to
@@ -1125,8 +1125,12 @@ const World = (fields, core) => {
   W.spawn = (kind, x, v, o) => {
     const b = make(kind, x, v, o);
     // x and v are given in room coordinates
-    if (b.x) for (const q of W.body(b)) step1(q, q.x, W.mouths, W.mouths, W.fieldCut, W.cut);
+    if (b.x) W.settle(W.body(b));
     return b;
+  };
+  // Brings new beads from room coordinates to the present ones.
+  W.settle = L => {
+    for (const q of L) step1(q, q.x, W.mouths, W.mouths, W.fieldCut, W.cut);
   };
   const make = (kind, x, v = z3(), o = {}) => {
     const z = o.size ?? 1,
