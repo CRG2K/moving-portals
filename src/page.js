@@ -2602,7 +2602,7 @@
     $('hint').textContent = on
       ? (touchy ? 'Tap' : 'Click') + ' to drop a thing. Drag things and portals to move them.' + (touchy ? '' : ' Turn a portal with the wheel.') + ' The brighter, the stronger the pull.'
       : (touchy ? 'Tap' : 'Click') + ' a place to throw a ball there. Drag a ring to move its portal. Drag empty space to turn the view.';
-    $('plan').hidden = true;
+    $('plan').hidden = !(on && matchMedia('(min-width:1050px) and (min-height:561px) and (min-aspect-ratio:3/2)').matches); // there is room for the settings next to the plane
     if (on) planeTitle();
     else entitle(scene);
     dress();
