@@ -2639,13 +2639,13 @@
   };
   // The sheet covers the room, and the room waits meanwhile.
   const sheet = Sheet($('sheet'), SHEET, icon),
-    openSheet = on => {
+    openSheet = (on, id) => {
       if (on) {
         openLib(false);
         show(null);
         toast('');
       }
-      sheet.show(on);
+      sheet.show(on, id);
       if (!on) cv.focus({ preventScroll: true });
     };
   // The theory covers everything else. Its buttons lead to scenes.
@@ -2874,7 +2874,16 @@
       run();
     });
     load(LIB.find(s => '#' + s.id == location.hash) || LIB[0]);
-    if (location.hash == '#theory') openTheory(true);
+    // An address can end with a scene (#twist), #theory, #sheet or a scenario of the sheet (#sheet-spin).
+    const follow = first => {
+      const [, name, id] = /^#(\w+)-?(\w*)$/.exec(location.hash) || [],
+        s = LIB.find(s => s.id == name);
+      if (name == 'theory') openTheory(true);
+      else if (name == 'sheet') openSheet(true, id);
+      else if (s && !first) go(s);
+    };
+    follow(true);
+    addEventListener('hashchange', () => follow());
     dress();
     window.__z = {
       W,

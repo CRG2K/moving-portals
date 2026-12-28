@@ -80,7 +80,7 @@ You are welcome to use everything here, with or without changes.
       node tools/export.js stop 5 60 > stop.json
 
   A portal has a centre `c` and a 3x3 matrix `Q` with its axes in the columns. A point with the coordinates (a, b, c) along these axes at one portal is the same place as the point with these coordinates at the other portal.
-- **Screen recording.** Add the name of a scene to the address, for example `index.html#shape`. `H` hides the buttons, `G` switches the arrows, `Space` stops the time, `,` and `.` go back and forth step by step. With `W A S D` and the mouse you can fly through the portals.
+- **Screen recording.** Add the name of a scene to the address, for example `index.html#shape`. `#sheet-spin` opens the sheet with the spinning portal. `H` hides the buttons, `G` switches the arrows, `Space` stops the time, `,` and `.` go back and forth step by step. With `W A S D` and the mouse you can fly through the portals.
 
 `node tools/export.js` lists all scenes:
 

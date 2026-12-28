@@ -825,7 +825,8 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
   return {
     on: false,
     list: LIST,
-    show(on) {
+    show(on, id) {
+      cur = LIST.find(s => s.id == id) || cur;
       this.on = on;
       root.hidden = !on;
       if (!on) return;
