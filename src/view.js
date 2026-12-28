@@ -78,7 +78,10 @@ const View = (cv, W, shaders, fail) => {
     stand(c.map((v, i) => bound(v, -W.ROOM[i], W.ROOM[i])), yaw, pitch, cam.dist, roll);
   };
   // Turns the camera on the spot to the direction d.
-  view.face = d => stand(add(cam.at, d, cam.dist), Math.atan2(-d[0], d[1]), Math.asin(bound(-d[2], -1, 1)), cam.dist, angles().roll);
+  view.face = d => {
+    const { roll } = angles();
+    stand(add(cam.at, d, cam.dist), Math.atan2(-d[0], d[1]), Math.asin(bound(-d[2], -1, 1)), cam.dist, roll);
+  };
   // Chooses the point ahead again, as close to the present one as the room allows, without moving the camera. Returns false if
   // the camera does not look into the room.
   view.settle = () => {
