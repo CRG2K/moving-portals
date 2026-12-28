@@ -19,8 +19,8 @@ def report(message):
 
 
 @contextlib.contextmanager
-def page(w=360, h=740, scale=1.5, test=True, touch=True):
-    """Serves the folder of index.html and yields the loaded page. With test=True the animation loop is off."""
+def page(w=360, h=740, scale=1.5, test=True, touch=True, plane=False):
+    """Serves the folder of index.html and yields the loaded page in 3D, or in 2D with plane=True. With test=True the animation loop is off."""
     with socket.socket() as s:
         s.bind(('', 0))
         port = s.getsockname()[1]
@@ -43,6 +43,7 @@ def page(w=360, h=740, scale=1.5, test=True, touch=True):
                 tab.add_init_script('window.__test = 1')
             tab.goto(f'http://127.0.0.1:{port}/index.html')
             tab.wait_for_function('window.__z', timeout=30000)
+            tab.evaluate(f'__z.dims({str(plane).lower()})')
             yield tab
             browser.close()
     finally:

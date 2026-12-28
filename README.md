@@ -1,10 +1,12 @@
 # Moving portals
 
-This is a 3D simulation of a pair of portals in an ordinary room. You decide how the portals move: they slide, spin, tumble, stop, or follow your finger. The simulation computes the gravity bent by the portals, the pull of a portal speeding up or braking, and the motion of cubes, balls and ropes going through.
+This is a simulation of a pair of portals in an ordinary room, in 2D and in 3D. You decide how the portals move: they slide, speed up, stop, or follow your finger, and in 3D they also spin and tumble. The simulation computes the gravity bent by the portals, the pull of a portal speeding up or braking, and the motion of cubes, balls and ropes going through.
 
 **[Try it in the browser](https://claude.ai/artifact/4etKwv61nTDrUfJoszJwRt).** You can also download `index.html` and open it. It is a single file and works offline, on a phone too.
 
-![A portal stops while three cubes go through. They come out at 81%, 50% and 22% of its speed.](clips/stopped_halfway.gif)
+The page opens in 2D. The darts and the glow show how a body at rest accelerates at every point. Below, a portal comes down over a block, on the left with a straight opening and on the right with a half circle. The two sides are computed separately.
+
+![A portal comes down over a block, with a straight opening and with a half circle. The block moves in the same way.](clips/fast_portal_2d.gif)
 
 ## Results
 
@@ -20,6 +22,8 @@ The orange portal comes down over resting cubes at constant speed and stops. Aft
 
 If the portal continues until the cube is far behind it, the cube comes out at the full speed.
 
+![A portal stops while three cubes go through. They come out at 81%, 50% and 22% of its speed.](clips/stopped_halfway.gif)
+
 We measured these values with the other portal resting at the height where the first one stops. If we put the other portal one radius higher, the cube in the middle gets 30%. One radius lower it gets 73%.
 
 ![Speed of the ball for different stopping places and heights of the other portal](graphs/stop.png)
@@ -28,7 +32,14 @@ A braking portal pulls on everything nearby, because the two sides of its openin
 
 ### A flat opening and a half-sphere
 
-Only the ring matters. A flat disc or a half-sphere on the same ring must give the same motion. The simulation does not assume this. It joins the fields of both sides on the chosen surface, and things cross there. We ran 20 scenes for 5 seconds with a flat opening and with a half-sphere to either side. In 19 of them all things stay within 1.1% of the radius of the ring of each other. In "tumble" the difference reaches 24% of the radius, because small errors of the time step grow there.
+Only the ring matters. A flat disc or a half-sphere on the same ring must give the same motion. The simulation does not assume this. It joins the fields of both sides on the chosen surface, and things cross there. We ran all 22 scenes in 3D for 5 seconds with a flat opening and with a half-sphere to either side.
+
+- In 19 scenes all things stay within 1.1% of the radius of the ring of each other.
+- In `launch` the difference is up to 5% until the block hits the wall. With 16 times smaller time steps it is 0.07%. The block hits the wall with a flat side, so a tiny difference in its angle decides how it bounces off, and afterwards the runs go different ways.
+- In `slam` the difference reaches 16% after the block has landed.
+- In `tumble` it reaches 24%. With 4 times smaller time steps it is 1.7%.
+
+In 2D the accelerations for straight openings and half circles agree to about 6 digits. In five of the eight scenes all things stay within 0.1% of half the width of the opening. In `fast`, `slow` and `cut` the difference reaches 8%, 20% and 22% after the block has landed or has been cut. `node check/surface.js` and `node check/plane_scenes.js` repeat these comparisons.
 
 ### A ball falling from one portal into the other
 
@@ -44,7 +55,9 @@ Between two portals placed one above the other gravity is weak, and close to the
 
 ## Moving the portals
 
-Drag a portal by its ring to move it. Close to a wall or the floor it turns flat and sticks to it. Double-tap the ring to open the settings of the portal. There you choose
+In 2D, drag portals and things with the finger or the mouse. A tap or a click drops a ball, a cube or a domino. The mouse wheel turns the portal under the pointer. The settings change the opening, gravity and the speed of time.
+
+In 3D, drag a portal by its ring to move it. Drag empty space to turn the view, and zoom with two fingers or the mouse wheel. Close to a wall or the floor it turns flat and sticks to it. Double-tap the ring to open the settings of the portal. There you choose
 
 - how it spins: like a wheel, head over heels, or like a door
 - how it moves: up and down, sideways, forward and back, around the room, drop, sudden stop, swing, shake
@@ -70,9 +83,11 @@ room.move(0, { prog: 'circle' });
 
 You are welcome to use everything here, with or without changes.
 
-- **Clips.** `clips/` contains samples with 1280x720 pixels. To record a scene in another format, run for example
+- **Comparisons.** The files `clips/compare_*.mp4` show two or three simulations next to each other, one with flat openings and the others with bulging ones, and the largest difference so far. We computed the 2D ones with 4 times smaller time steps than the page.
+- **Clips.** `clips/` also contains single scenes with 1280x720 pixels. The names of the 2D ones begin with `plane_`. To record a scene in another format, run for example
 
       python3 tools/record.py shape shape.mp4 --seconds 10 --width 3840 --height 2160
+      python3 tools/record.py fast fast.mp4 --plane --width 1080 --height 1080
 
   The script draws frame by frame, so the video is smooth on a slow computer too. `sh tools/clips.sh` records all clips again.
 - **Graphs.** `graphs/` contains every graph as SVG and as PNG with 1920x1080 pixels. The numbers are in `data/`. After a change, run `node tools/measure.js` and `python3 tools/plots.py`.
@@ -83,12 +98,25 @@ You are welcome to use everything here, with or without changes.
   A portal has a centre `c` and a 3x3 matrix `Q` with its axes in the columns. A point with the coordinates (a, b, c) along these axes at one portal is the same place as the point with these coordinates at the other portal.
 - **Screen recording.** Add the name of a scene to the address, for example `index.html#shape`. `#sheet-spin` opens the sheet with the spinning portal. `H` hides the buttons, `G` switches the arrows, `Space` stops the time, `,` and `.` go back and forth step by step.
 
-The 2D scenes are `fast`, `slow`, `cut`, `half`, `endless`, `beside`, `wall` and `free`. `node check/plane.js` tests the 2D field.
+The 2D scenes:
+
+| Name | Scene |
+|---|---|
+| `fast` | A portal slams down over a block on a pedestal, and the block flies out of the other one |
+| `slow` | The same with a slower portal, and the block only plops out |
+| `cut` | The end of the opening comes down on the middle of the block and cuts it in two |
+| `half` | A portal stops halfway over a block |
+| `endless` | A ball and a block fall through again and again |
+| `beside` | A ball falls into one portal and rises out of the other |
+| `wall` | Balls fall into the floor and come out of the wall |
+| `free` | An empty room to play with |
 
 `node tools/export.js` lists the 3D scenes:
 
 | Name | Scene |
 |---|---|
+| `launch` | A portal slams down over a block on a pedestal, and the block flies out of the other one |
+| `slam` | The same with a slower portal |
 | `swing` | A portal on a turning arm sweeps over a cube |
 | `stop` | A portal stops halfway over a cube |
 | `plop` | A portal comes down over a cube completely |
@@ -112,7 +140,7 @@ The 2D scenes are `fast`, `slow`, `cut`, `half`, `endless`, `beside`, `wall` and
 
     node examples/gravity.js
 
-The solver has no dependencies. `src/field.js` solves the equations for given positions, velocities and accelerations of the portals. The motion of balls, rods and ropes is written in C, in `core/`. The compiled files are included, so you only need a compiler if you change it. `src/world.js` moves the portals and adds fingers, scenes and settings.
+The solver has no dependencies. `src/field.js` solves the equations for given positions, velocities and accelerations of the portals. The motion of balls, rods and ropes is written in C, in `core/`. The compiled files are included, so you only need a compiler if you change it. `src/world.js` moves the portals and adds fingers, scenes and settings. The 2D simulation needs none of this: `src/plane.js` computes its field and `src/flatland.js` moves the things.
 
 ## Theory
 
@@ -126,7 +154,8 @@ The button "Sheet" shows a flat slice of the room with the portals glued togethe
 
 - Both portals have the same size, and their rings are not linked.
 - For portals nearly touching each other the numbers are less accurate. `THEORY.md` lists the errors.
-- We have not measured the speed on phones.
+- Portals can't turn by themselves in 2D. [THEORY.md](THEORY.md#the-same-theory-in-the-plane) explains why.
+- Our tests run in Chrome on Linux. We have not tested other systems systematically, and we have not measured the speed on phones.
 
 ## Files
 

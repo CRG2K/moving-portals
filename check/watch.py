@@ -155,6 +155,7 @@ class Hand:
         self.tab.add_init_script(CLOCK)
         self.tab.goto(url)
         self.tab.wait_for_function('window.__z', timeout=30000, polling=100)
+        self.tab.evaluate('__z.dims(false)')
         self.cdp = context.new_cdp_session(self.tab)
         self.windows = []  # frames to take pictures of
         self.n = 0

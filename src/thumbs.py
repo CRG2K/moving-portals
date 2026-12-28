@@ -17,7 +17,7 @@ TIME = dict(
 )
 pictures = json.load(open('thumbs.json')) if sys.argv[1:] else {}
 with page(w=480, h=360, scale=1.5, touch=False) as tab:
-    tab.evaluate("document.body.classList.add('bare'); __z.dims(false)")
+    tab.evaluate("document.body.classList.add('bare')")
     for name in sys.argv[1:] or tab.evaluate('__z.LIB.map(s => s.id)'):
         tab.evaluate(f"__z.load('{name}'); __z.run({TIME.get(name, 1.0)})")
         if name != 'well':

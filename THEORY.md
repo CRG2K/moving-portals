@@ -143,7 +143,9 @@ The 2D view of the page drops one dimension. A portal is then an opening between
 
 If the portals do not turn, $A$ is the gradient of a potential, and a body feels only an acceleration that does not depend on its velocity. We can write the fields with a single function. Let $w$ be the place in the axes of a portal, as a complex number with the end points at $\pm 1$, and let $\zeta = w - \sqrt{w^2 - 1}$. The functions $\log|\zeta|$ and the real and imaginary parts of $\zeta^n$ satisfy the equations everywhere except at the end points. We add them up for both portals and choose their 21 coefficients so that the conditions hold at 18 points of the opening. The opening can be straight or bulge up to a half circle. We solve for each shape separately, and the accelerations agree to about 6 digits.
 
-Portals that turn relative to each other have no solution in the plane. There, the equation for $A$ says that $\operatorname{curl} A$ is the same everywhere. But on the way through the opening it has to change by twice the difference between the turning rates. In three dimensions $\operatorname{curl} A$ can change from place to place, so the problem does not come up. This is why turning portals are only in the 3D scenes.
+With these equations, portals that turn relative to each other have no solution in the plane. There, the equation for $A$ says that $\operatorname{curl} A$ is the same everywhere. But on the way through the opening it has to change by twice the difference between the turning rates. In three dimensions $\operatorname{curl} A$ can change from place to place, so the problem does not come up.
+
+A weaker equation has a solution in the plane too. We could ask only for $\nabla^2 \omega = 0$, as in a slowly flowing viscous liquid, and $\omega$ could then change from place to place. The equation for $g$ would contain the velocity $A$ itself, however, and not only $\omega$. An observer could then measure how fast he moves relative to empty space, as if a liquid filled it. We keep the equations for empty space, so turning portals are only in the 3D scenes.
 
 ## Tests
 
@@ -171,4 +173,5 @@ To get the numbers in this table, run `node check/core.js` and `node check/equat
 - The fields become infinite at the rims. After a ball has grazed a rim, its path can be off by a few hundredths of a radius.
 - When the rims are 0.1 radii apart, the acceleration of a ball is off by about 0.1% in most places. Closer than 0.3 radii to a rim it is off by about 1%, in a few places by several percent.
 - The rods of the pendulum stretch by up to 1%.
+- In the 2D scenes `fast`, `slow` and `cut`, the place of a block depends slightly on the shape of the opening after a hard landing or a cut, because small errors grow there. The difference reaches 22% of half the width of the opening.
 - Both discs have the same size, and their rims can't be linked like two links of a chain.

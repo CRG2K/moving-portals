@@ -11,6 +11,7 @@ run() {
 run "Fields, motion, impacts, symmetries, energy, scenes" node core.js
 run "Field equations and conditions at the door" node equations.js
 run "A free cube next to a spinning portal" node gyro.js
+run "The 2D scenes with straight and with bulging openings" node plane_scenes.js
 run "Every scene with random pulls and throws, saved and loaded" node toy.js
 run "The sheet with the spinning portal" node smooth.js
 run "Pictures of balls and cubes at a portal" python3 seen.py
