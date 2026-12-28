@@ -241,12 +241,9 @@
     time.past.length = 0;
     time.at = -1;
     setup = W.save();
-    const plane = view.plane;
-    view.flatten(false);
     view.lens = s.lens || 1;
     home(s);
     if (s.eye) Object.assign(cam, structuredClone(s.eye));
-    if (plane) view.flatten(true);
     view.settle();
     now = 0;
     view.wake();
@@ -276,6 +273,7 @@
     });
   };
   const again = () => {
+    if (plane) return paper.again();
     if (dirty) adopt();
     mark('', 'the restart');
     fade(() => {
@@ -509,13 +507,6 @@
   };
   // Throws the toy in hand towards a point of the screen, or puts it there if it is one that stays.
   const throwAt = (X, Y) => {
-    if (view.plane && !THINGS[tune.kind].place) {
-      // in the flat view a thing appears at the place of the click, at rest
-      const [o, d] = view.ray(X, Y),
-        x = add(o, d, -o[1] / d[1]);
-      if ([0, 2].every(i => Math.abs(x[i]) < W.ROOM[i])) launch(x, [0, 0, 0]);
-      return;
-    }
     const h = view.pick(X, Y, 0),
       [, d] = view.ray(X, Y),
       x = muzzle(d);
@@ -1233,7 +1224,6 @@
   // Camera.
   // A drag over the whole height of the picture is a full turn.
   const circle = (dx, dy) => {
-    if (view.plane) return pan(dx, dy);
     const k = TAU / view.size()[1];
     view.turn(-dx * k, dy * k);
   };
@@ -2216,8 +2206,9 @@
     ['tinker', 'tinker', 'Settings']
   ])
     $(id).append(icon(i), el('span', {}, word));
-  for (const id of ['toys', 'help']) $(id).onclick = () => show(panel == id ? null : id);
-  $('tinker').onclick = () => show(inSettings() ? null : tab);
+  const planePanel = () => ($('plan').hidden = !$('plan').hidden);
+  for (const id of ['toys', 'help']) $(id).onclick = () => (plane && id == 'toys' ? planePanel() : show(panel == id ? null : id));
+  $('tinker').onclick = () => (plane ? planePanel() : show(inSettings() ? null : tab));
   // The arrows of gravity. The choice holds for all scenes.
   const setArrows = on => {
     view.arrows = +on;
@@ -2389,7 +2380,7 @@
     toast(ok ? 'Saved as “My room ' + n + '”.' : 'This browser does not allow saving. Your room stays in the list until you close the page.');
   };
   const pack = async () => {
-    const s = JSON.stringify({ eye: view.plane ? undefined : eye(), lens: view.plane ? 1 : view.lens, data: trim(W.save()) });
+    const s = JSON.stringify({ eye: eye(), lens: view.lens, data: trim(W.save()) });
     try {
       const z = new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw')));
       const b = new Uint8Array(await z.arrayBuffer());
@@ -2474,6 +2465,25 @@
           toast('This text does not contain a room.');
         }
       });
+    if (plane) {
+      L.append(buttons([['Theory', () => openTheory(true), 'text']]));
+      const C = paper.scenes.map(s => {
+        const c = el(
+          'div',
+          { className: 'card' },
+          el(
+            'button',
+            { type: 'button', onclick: () => (openLib(false), goPlane(s.id)) },
+            THUMBS['plane-' + s.id] ? el('img', { alt: '', src: THUMBS['plane-' + s.id] }) : el('em'),
+            el('b', {}, s.name),
+            el('span', {}, s.say)
+          )
+        );
+        if (s == paper.scene) c.setAttribute('aria-current', 'true');
+        return c;
+      });
+      return group('Portals in the plane', C);
+    }
     L.append(
       buttons([
         ['Empty room', () => (openLib(false), go(LIB.find(s => s.id == 'empty'))), 'ring'],
@@ -2569,21 +2579,106 @@
     b.onclick = () => {
       openTheory(false);
       openLib(false);
+      dims(false);
       go(LIB.find(s => s.id == b.dataset.scene));
     };
-  // The switch between the flat view and the room
-  view.flat = (draw => () => draw(touchy ? null : hover && [hover.X, hover.Y]))(Flat($('flat'), W, view));
+  // The switch between the plane and the room. The plane is a world of its own with its own scenes (flatland.js).
+  const paper = Flatland($('flat'), Plane);
+  let plane = false,
+    owed = 0,
+    point = null; // the mouse over the plane
+  const planeTitle = () => {
+    $('scenes').querySelector('span').textContent = paper.scene.name;
+    $('say').textContent = paper.scene.say;
+    $('say').style.opacity = 1;
+  };
   const dims = on => {
-    view.flatten(on);
-    leave();
-    glide = null;
+    plane = on;
+    document.body.classList.toggle('plane', on);
+    show(null);
+    select(null);
     $('flat').hidden = !on;
     [...$('dims').children].forEach((b, i) => b.setAttribute('aria-pressed', !i == on));
     $('hint').textContent = on
-      ? (touchy ? 'Tap' : 'Click') + ' a place to drop a thing there. Drag a ring to move its portal. The arrows and colours show the acceleration.'
+      ? (touchy ? 'Tap' : 'Click') + ' to drop a thing. Drag things and portals to move them.' + (touchy ? '' : ' Turn a portal with the wheel.')
       : (touchy ? 'Tap' : 'Click') + ' a place to throw a ball there. Drag a ring to move its portal. Drag empty space to turn the view.';
-    view.wake();
+    $('plan').hidden = true;
+    if (on) planeTitle();
+    else entitle(scene);
+    dress();
   };
+  const goPlane = id => {
+    paper.load(id);
+    planeTitle();
+    setPaused(false);
+  };
+  paper.onhit = (v, r) => W.onhit(v, r);
+  {
+    const f = $('flat');
+    let id = null,
+      from = null;
+    f.onpointerdown = e => {
+      e.preventDefault();
+      wakeSound();
+      $('hint').classList.remove('on');
+      if (id != null || e.button) return;
+      id = e.pointerId;
+      f.setPointerCapture(id);
+      from = { X: e.clientX, Y: e.clientY, took: paper.down(e.clientX, e.clientY, e.pointerType != 'mouse') };
+    };
+    f.onpointermove = e => {
+      point = e.pointerType == 'mouse' ? [e.clientX, e.clientY] : null;
+      if (e.pointerId == id) {
+        if (Math.hypot(e.clientX - from.X, e.clientY - from.Y) > 5) from.far = true;
+        paper.move(e.clientX, e.clientY, time.paused);
+      } else f.style.cursor = paper.over(e.clientX, e.clientY) ? 'grab' : 'crosshair';
+    };
+    f.onpointerup = f.onpointercancel = e => {
+      if (e.pointerId != id) return;
+      id = null;
+      paper.up();
+      if (e.type == 'pointerup' && !from.took && !from.far) paper.drop(tune.kind, e.clientX, e.clientY);
+    };
+    f.onpointerleave = () => (point = null);
+    f.addEventListener(
+      'wheel',
+      e => {
+        e.preventDefault();
+        const k = paper.portalAt(e.clientX, e.clientY);
+        if (k != null && !paper.turn(k, (Math.sign(e.deltaY) * Math.PI) / 36)) toast('Something is in the opening.');
+      },
+      { passive: false }
+    );
+    // the settings of the plane
+    const slider = (name, lo, hi, step, get, set, say) => {
+      const out = el('b', {}),
+        i = el('input', { type: 'range', min: lo, max: hi, step, 'aria-label': name });
+      const f = () => {
+        i.value = get();
+        out.textContent = say(get());
+      };
+      i.oninput = () => (set(+i.value), f());
+      live.push(f);
+      f.keep = true;
+      return el('label', {}, el('span', {}, name), out, i);
+    };
+    $('plan').append(
+      el(
+        'div',
+        { className: 'things' },
+        ...['ball', 'cube', 'domino'].map(k => {
+          const b = el('button', { type: 'button', onclick: () => ((tune.kind = k), dress()) }, icon(k), THINGS[k].name),
+            f = () => b.setAttribute('aria-pressed', tune.kind == k);
+          f.keep = true;
+          live.push(f);
+          return b;
+        })
+      ),
+      slider('Opening', -1, 1, 0.05, () => paper.h, paper.wide, v => (Math.abs(v) < 0.01 ? 'straight' : Math.abs(v) > 0.99 ? 'half circle' : 'bulging')),
+      slider('Gravity', 0, 20, 0.2, () => -paper.G[1], v => ((paper.G = [0, -v]), paper.refresh()), v => v.toFixed(1)),
+      slider('Speed of time', 0.1, 2, 0.05, () => time.rate, v => (time.rate = v), v => v.toFixed(2) + '×')
+    );
+  }
   [...$('dims').children].forEach((b, i) => {
     b.onclick = () => dims(!i);
     b.setAttribute('aria-pressed', !!i);
@@ -2717,7 +2812,23 @@
       dt = Math.max(0.001, Math.min(0.05, raw / 1000));
     last = t;
     if (sheet.on) sheet.frame(t);
-    else if ($('lib').hidden && theory.hidden) {
+    else if ($('lib').hidden && theory.hidden && plane) {
+      if (!time.paused) {
+        owed += Math.abs(raw - 1000 / 60) < 2.5 ? 1 : raw * 0.06;
+        const t0 = performance.now();
+        while (owed > 0.02) {
+          paper.step(STEP * time.rate);
+          owed -= 1;
+          if (performance.now() - t0 > 20) owed = Math.min(0, owed);
+        }
+      }
+      paper.arrows = !!view.arrows;
+      paper.draw(point);
+      if (t - beat > 200) {
+        beat = t;
+        for (const f of live) f();
+      }
+    } else if ($('lib').hidden && theory.hidden) {
       const t0 = performance.now();
       alive(dt);
       if (!time.paused) {
@@ -2751,7 +2862,7 @@
       }
       if (edited && t - kept > 5000) {
         kept = t;
-        write('last', { say: '', eye: view.plane ? undefined : eye(), lens: view.plane ? 1 : view.lens, data: trim(W.save()) });
+        write('last', { say: '', eye: eye(), lens: view.lens, data: trim(W.save()) });
         write('seen', 1);
       }
       // lower or raise the sharpness of the picture with the time left for drawing
@@ -2800,8 +2911,15 @@
         s = LIB.find(s => s.id == name);
       if (name == 'theory') openTheory(true);
       else if (name == 'sheet') openSheet(true, id);
-      else if (s && !first) go(s);
+      else if (paper.scenes.some(q => q.id == name)) {
+        if (!plane) dims(true);
+        goPlane(name);
+      } else if (s) {
+        dims(false);
+        if (!first) go(s);
+      }
     };
+    paper.load('fast');
     dims(true);
     follow(true);
     addEventListener('hashchange', () => follow());
@@ -2816,6 +2934,7 @@
       openLib,
       sheet,
       openSheet,
+      paper,
       dims,
       show,
       select,

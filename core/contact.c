@@ -318,12 +318,14 @@ static void find_rods(void) {
 static void aim(void) {
   for (int i = 0; i < nr; i++) {
     Row *r = RW + i;
-    D v = r->speed;
+    D v = r->speed, free = 0;
     for (int e = 0; e < r->nb; e++) {
       const Bead *b = B + r->b[e];
+      free += light(b) * dot(r->v[e], r->v[e]);
       yield(b, r->v[e], r->dv[e]);
       r->m += dot(r->v[e], r->dv[e]), v += dot(r->v[e], b->v);
     }
+    if (r->m < 1e-3 * free) r->m = 0; // it pushes only where wires or the slice hold the beads
     r->goal = (r->kind == HIT && v < -r->least ? -r->back * v : -r->in) - v;
     if (v < -r->loud && nhit < 256) hits[nhit][0] = -v, hits[nhit++][1] = B[r->b[0]].r;
   }

@@ -55,7 +55,7 @@ The settings of the room are gravity, bounce, air resistance, the speed of time 
 | Setting | Effect |
 |---|---|
 | Gravity goes through | Switched off, gravity is the same everywhere, as in the games |
-| 2D / 3D | Switches between a flat slice of the room with the acceleration at every point, and the room itself |
+| 2D / 3D | Switches between the plane and the room. The plane is a simulation of its own (`src/plane.js`, `src/flatland.js`) with its own scenes |
 | Bulge | Changes the opening from a flat disc to a half-sphere |
 
 For your own motions, write a function of the time. Added to `examples/gravity.js`, these lines let the first portal go round in a circle:
@@ -83,7 +83,9 @@ You are welcome to use everything here, with or without changes.
   A portal has a centre `c` and a 3x3 matrix `Q` with its axes in the columns. A point with the coordinates (a, b, c) along these axes at one portal is the same place as the point with these coordinates at the other portal.
 - **Screen recording.** Add the name of a scene to the address, for example `index.html#shape`. `#sheet-spin` opens the sheet with the spinning portal. `H` hides the buttons, `G` switches the arrows, `Space` stops the time, `,` and `.` go back and forth step by step.
 
-`node tools/export.js` lists all scenes:
+The 2D scenes are `fast`, `slow`, `cut`, `half`, `endless`, `beside`, `wall` and `free`. `node check/plane.js` tests the 2D field.
+
+`node tools/export.js` lists the 3D scenes:
 
 | Name | Scene |
 |---|---|

@@ -137,6 +137,14 @@ The code for the fields and the motion is written in C and compiled to WebAssemb
 
 **Drawing.** We draw the picture with ray tracing. When a ray hits one disc, we continue it from the other.
 
+## The same theory in the plane
+
+The 2D view of the page drops one dimension. A portal is then an opening between two end points, and the equations and conditions are the same as above.
+
+If the portals do not turn, $A$ is the gradient of a potential, and a body feels only an acceleration that does not depend on its velocity. We can write the fields with a single function. Let $w$ be the place in the axes of a portal, as a complex number with the end points at $\pm 1$, and let $\zeta = w - \sqrt{w^2 - 1}$. The functions $\log|\zeta|$ and the real and imaginary parts of $\zeta^n$ satisfy the equations everywhere except at the end points. We add them up for both portals and choose their 21 coefficients so that the conditions hold at 18 points of the opening. The opening can be straight or bulge up to a half circle. We solve for each shape separately, and the accelerations agree to about 6 digits.
+
+Portals that turn relative to each other have no solution in the plane. There, the equation for $A$ says that $\operatorname{curl} A$ is the same everywhere. But on the way through the opening it has to change by twice the difference between the turning rates. In three dimensions $\operatorname{curl} A$ can change from place to place, so the problem does not come up. This is why turning portals are only in the 3D scenes.
+
 ## Tests
 
 To get the numbers in this table, run `node check/core.js` and `node check/equations.js 8`. Lengths are measured in radii of the discs, and typical speeds are 1 to 3 radii per second.

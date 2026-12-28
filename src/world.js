@@ -365,6 +365,7 @@ const World = (fields, core) => {
       G: [0, 0, -3]
     });
   };
+
   // Adds a round column around the place c on the floor. Fixed balls that are not drawn make it solid, and they go through a
   // portal with it.
   W.pedestal = (c, top) => {
@@ -835,7 +836,7 @@ const World = (fields, core) => {
       BE[o + 9] = +b.in;
       BE[o + 10] = b.wire && W.wires ? W.wires.d : -1;
       BE[o + 11] = b.part ? kinds.get(b.part) : 0;
-      BE[o + 12] = +!!stands;
+      BE[o + 12] = stands ? 1 : 0;
       let f = b.pull || z3();
       if (W.air) {
         // the air is at rest in the room
@@ -928,6 +929,7 @@ const World = (fields, core) => {
       b.size += ((b.gone ? 0 : 1) - b.size) * (1 - Math.exp(-T * 14));
       if (!b.foot && (!b.part || b.lead)) leave(b, i, moving, A, B, T);
     }
+    if (moving || W.hands.size) cutBodies();
     turnNo++;
     for (const b of W.balls)
       if (!b.x.every(Number.isFinite) || !b.v.every(Number.isFinite)) {
@@ -1090,6 +1092,169 @@ const World = (fields, core) => {
       step1(q, y, W.mouths, W.mouths);
     }
   };
+  // Solid bodies. The corners in b.local span a convex solid. `hull` finds its faces, as rings of corners, and its edges.
+  const hull = P => {
+    const n = P.length,
+      c = sc(P.reduce((s, p) => add(s, p), z3()), 1 / n),
+      faces = new Map(),
+      edges = new Set();
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++)
+        for (let k = j + 1; k < n; k++) {
+          let u = cr(add(P[j], P[i], -1), add(P[k], P[i], -1));
+          if (no(u) < 1e-7) continue;
+          u = sc(u, 1 / no(u));
+          if (dot(u, add(P[i], c, -1)) < 0) u = sc(u, -1);
+          const h = P.map(p => dot(u, add(p, P[i], -1)));
+          if (h.some(v => v > 1e-5)) continue;
+          const on = h.map((v, q) => q).filter(q => h[q] > -1e-5),
+            m = sc(on.reduce((s, q) => add(s, P[q]), z3()), 1 / on.length),
+            e = add(P[on[0]], m, -1),
+            f = cr(u, e),
+            turnOf = q => Math.atan2(dot(add(P[q], m, -1), f), dot(add(P[q], m, -1), e));
+          if (!faces.has(on.join())) faces.set(on.join(), { u, on: on.sort((a, b) => turnOf(a) - turnOf(b)) });
+        }
+    for (const { on } of faces.values()) on.forEach((a, i) => edges.add([a, on[(i + 1) % on.length]].sort((x, y) => x - y).join()));
+    return { c, faces: [...faces.values()], edges: [...edges].map(e => e.split(',').map(Number)) };
+  };
+  const volume = (P, { c, faces }) => {
+    let v = 0;
+    for (const { on } of faces)
+      for (let i = 1; i < on.length - 1; i++)
+        v += Math.abs(dot(add(P[on[0]], c, -1), cr(add(P[on[i]], c, -1), add(P[on[i + 1]], c, -1)))) / 6;
+    return v;
+  };
+  // The linear map from the places Y to the places X that fits best, as a function
+  const fitted = (Y, X) => {
+    const mean = L => sc(L.reduce((s, p) => add(s, p), z3()), 1 / L.length),
+      y = mean(Y),
+      x = mean(X),
+      S = Array(9).fill(0),
+      R = Array(9).fill(0);
+    Y.forEach((p, i) => {
+      const a = add(p, y, -1),
+        b = add(X[i], x, -1);
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 3; c++) {
+          S[3 * r + c] += a[r] * a[c];
+          R[3 * r + c] += b[r] * a[c];
+        }
+    });
+    const rows = [S.slice(0, 3), S.slice(3, 6), S.slice(6, 9)],
+      d = dot(rows[0], cr(rows[1], rows[2])),
+      V = [cr(rows[1], rows[2]), cr(rows[2], rows[0]), cr(rows[0], rows[1])], // the inverse, S being symmetric
+      M = mul(R, V.flat().map(v => v / d));
+    return { M, at: p => add(x, mv(M, add(p, y, -1))) };
+  };
+  const solids = new WeakMap();
+  // Usually a rim pushes a solid body away. If the body cannot give way, the rim cuts it in two like a wire. The cut contains the wire
+  // and the way that it has gone since it touched the body.
+  const cutBodies = () => {
+    const done = new Set();
+    for (const b of W.balls.slice()) {
+      if (!b.local || b.gone || done.has(b.part)) continue;
+      done.add(b.part);
+      const far = 2.2 * Math.max(...W.body(b).map(q => no(q.local)));
+      W.mouths.forEach((g, k) => {
+        const p = rel(g, b.x),
+          touched = (b.touched ||= [null, null]);
+        if (b.gone || Math.hypot(Math.hypot(p[0], p[1]) - 1, p[2]) > far) return void (touched[k] = null);
+        let best = null;
+        const L = whole(b),
+          Y = L.map(([q]) => q.local);
+        if (L.length < 4) return;
+        if (!solids.has(b)) solids.set(b, hull(Y));
+        const H = solids.get(b),
+          at = L.map(([q, w]) => alongV(w, q.x, q.v)),
+          F = fitted(Y, at.map(q => q[0]));
+        for (let i = 0; i < 96; i++) {
+          const a = (i * PI) / 48,
+            x = lab(g, [Math.cos(a), Math.sin(a), 0]),
+            y = tv(F.M, add(x, F.at(z3()), -1)),
+            deep = Math.min(...H.faces.map(f => dot(f.u, add(Y[f.on[0]], y, -1))));
+          // among points that are nearly as deep, the one nearest to the middle counts
+          const rank = deep - 0.15 * no(add(y, H.c, -1));
+          if (deep > -RIM - b.r - 0.03 && rank > (best?.rank ?? -9) + 1e-6) best = { rank, deep, y, a, g, L, Y, H, F, at };
+        }
+        if (!best) touched[k] = null;
+        else if (!touched[k]) touched[k] = { y: best.y, v: best.at.map(q => tv(best.F.M, q[1])) };
+        else if (best.deep > (stuck(best, touched[k].y) ? 0.02 : 0.07) - RIM - b.r && split(b, { ...best, from: touched[k] })) b.gone = true;
+      });
+    }
+  };
+  // Whether something fixed is in the way of a body that the rim pushes along the way from y0 to y
+  const stuck = ({ y, F, at }, y0) => {
+    const u = mv(F.M, add(y, y0, -1)),
+      l = no(u);
+    if (l < 0.02) return false;
+    return at.some(([x]) => {
+      const e = add(x, u, 0.08 / l);
+      return (
+        e.some((v, d) => Math.abs(v) > ROOM[d] - 0.065 && v * u[d] > 0.5 * l * Math.abs(v)) ||
+        W.balls.some(q => q.pin && !q.part && no(add(e, W.room(q)[0], -1)) < q.r + 0.065)
+      );
+    });
+  };
+  const split = (b, { y, a, g, from: first, L, Y, H, F }) => {
+    const t = tv(F.M, mv(g.Q, [-Math.sin(a), Math.cos(a), 0]));
+    let N = cr(t, add(y, first.y, -1));
+    if (no(N) < 0.02) return false;
+    N = sc(N, 1 / no(N));
+    const gap = RIM + b.r,
+      made = [];
+    for (const way of [1, -1]) {
+      const s = Y.map(p => way * dot(N, add(p, y, -1)) - gap);
+      if (Math.max(...s) < 0.03) return false;
+      const P = Y.filter((p, i) => s[i] >= 0);
+      for (const [i, j] of H.edges) if (s[i] >= 0 != s[j] >= 0) P.push(add(Y[i], add(Y[j], Y[i], -1), s[i] / (s[i] - s[j])));
+      // corners that nearly coincide become one
+      const Q = P.filter((p, i) => P.every((q, j) => j >= i || no(add(p, q, -1)) > 0.01));
+      if (Q.length < 4) return false;
+      const K = hull(Q);
+      if (K.faces.length < 4) return false;
+      made.push({ Q, K, size: volume(Q, K), from: L[s.indexOf(Math.max(...s))] });
+    }
+    const all = made[0].size + made[1].size,
+      mass = L.reduce((m, [q]) => m + q.w, 0),
+      old = new Set(L.map(([q]) => q));
+    if (Math.min(made[0].size, made[1].size) < 0.1 * all) return false;
+    // The wire goes through without a push, so both halves keep the velocity that the body had when the wire touched it.
+    const V = fitted(Y, first.v);
+    for (const { Q, K, size, from: [from, w] } of made) {
+      // the half as seen from one of its old corners
+      const way = tidy([...back(w), ...W.out(from.x)]),
+        start = W.room(from)[0],
+        L = Q.map(p => alongV(way, F.at(p), mv(F.M, V.at(p)))),
+        part = 'p' + ++parts + '-' + ids,
+        { kind, scale, hue, r, tail, from: source, thrown } = b;
+      const B = Q.map((p, i) =>
+        W.ball(...L[i], hue, {
+          part,
+          kind,
+          scale,
+          r,
+          tail,
+          thrown,
+          ...(source && { from: source }),
+          local: add(p, K.c, -1),
+          w: ((mass * size) / all) / Q.length,
+          size: 1,
+          lead: true,
+          cut: true
+        })
+      );
+      const seenEdges = new Set(K.edges.map(e => e.join()));
+      for (let i = 0; i < B.length; i++)
+        for (let j = i + 1; j < B.length; j++)
+          W.link(B[i], B[j], no(add(Q[i], Q[j], -1)), { show: seenEdges.has(i + ',' + j), r: r * 0.62, slack: false });
+      for (const q of B) step1(q, start, W.mouths, W.mouths, W.fieldCut, W.cut);
+    }
+    for (const [id, h] of W.hands) if (old.has(h.b)) W.hands.delete(id);
+    W.balls = W.balls.filter(q => !old.has(q));
+    W.links = W.links.filter(l => !old.has(l.a) && !old.has(l.b));
+    if (W.onhit) W.onhit(4, 0.2);
+    return true;
+  };
   W.remove = b => {
     for (const q of W.body(b)) q.gone = true;
   };
@@ -1194,6 +1359,7 @@ const World = (fields, core) => {
     const B = pts.map((p, i) =>
       W.ball(add(fit, mv(Q, sc(p, h))), v, hue, {
         part,
+        ...(!brace && { local: sc(p, h) }), // its place in a solid body
         r: head && !i ? head * h : r,
         w: (w * MASS[kind]) / pts.length,
         ...note,

@@ -63,16 +63,11 @@ const View = (cv, W, shaders, fail) => {
   view.home = (yaw, pitch, zoom = 1, c = [0, 0, 0]) => stand(c, yaw, pitch, HOME * zoom);
   // Circles around the point ahead.
   view.turn = (dx, dy) => {
-    if (view.plane) return;
     const { yaw, pitch, roll } = angles();
     stand(ahead(), yaw + dx, pitch + dy, cam.dist, roll);
   };
   // Changes the distance to the point ahead by the factor k.
   view.zoom = k => {
-    if (view.plane) {
-      view.lens = bound(view.lens / k, 1, 24);
-      return;
-    }
     const { yaw, pitch, roll } = angles();
     stand(ahead(), yaw, pitch, cam.dist * k, roll);
   };
@@ -150,30 +145,7 @@ const View = (cv, W, shaders, fail) => {
   let before = null;
   view.newRoom = () => (before = null);
   view.heading = () => angles().yaw;
-  // The flat view looks at the slice y = 0 straight from the front, from far away.
-  let kept = null;
-  view.flatten = on => {
-    if (on == !!view.plane) return;
-    if (on) {
-      kept = { ...angles(), dist: cam.dist, lens: view.lens, c: ahead() };
-      view.plane = true;
-      cam.ride = null;
-      // the whole room between the bars at the top and the bottom
-      const [w, h] = size();
-      view.lens *= (FAR * Math.min(w / (2 * W.ROOM[0] + 0.3), (h - 170) / (2 * W.ROOM[2] + 0.1))) / foc(w, h);
-      stand([0, 0, 0], 0, 0, FAR);
-    } else {
-      view.plane = false;
-      view.lens = kept.lens;
-      stand(kept.c, kept.yaw, kept.pitch, kept.dist);
-    }
-  };
   view.camera = dt => {
-    if (view.plane) {
-      const c = ahead();
-      stand([c[0], 0, c[2]], 0, 0, FAR);
-      return;
-    }
     if (cam.loose) {
       if (before) for (const k of W.cross(cam.at, cam.at, before)) enter(k);
       before = W.mouths.map(g => ({ ...g, c: g.c.slice(), Q: g.Q.slice() }));
@@ -1017,7 +989,6 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
   };
   view.render = dt => {
     slide(dt);
-    if (view.plane) return view.flat();
     const [w, h] = size(),
       dp = Math.min(3, (devicePixelRatio || 1) * view.scale),
       X = Math.max(2, Math.round(w * dp)),

@@ -171,10 +171,11 @@ bool body(int i, vec3 o, vec3 d, inout float t, inout vec3 n) {
     f = A > 1e-9 ? (-B - sqrt(H)) / A : -1e5;
     float g = abs(du) > 1e-6 ? ((du > 0. ? 0. : l) - qu) / du : -1e5; // where the ray meets the plane of the nearer end
     N = g > f ? (du > 0. ? -u : u) : (P + f * D) / a.w;
+    float limit = g > f ? a.w * a.w : 1e9;
     f = max(f, g);
     vec3 R = P + f * D;
     float z = qu + f * du;
-    if (dot(R, R) > a.w * a.w * 1.0001 || z < -1e-3 || z > l + 1e-3 || f < -4e-4 || f > t || !present(i, o + f * d, a.xyz + z * u))
+    if (dot(R, R) > limit || z < -1e-3 || z > l + 1e-3 || f < -4e-4 || f > t || !present(i, o + f * d, a.xyz + z * u))
       return false;
     t = max(f, 0.);
     n = N;
