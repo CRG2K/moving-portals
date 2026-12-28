@@ -11564,7 +11564,7 @@ const Flatland = (cv, P) => {
     for (const b of F.bodies) {
       const L = b.trail;
       for (let i = 1; i < L.length; i++) {
-        if (!L[i] || !L[i - 1]) continue;
+        if (!L[i] || !L[i - 1] || no(add(L[i], L[i - 1], -1)) < 0.004) continue;
         pen.strokeStyle = css(HUE[b.hue % HUE.length], 0.4 * max(0, 1 - (F.t - L[i][2]) / 0.55));
         pen.lineWidth = 0.09 * s;
         pen.beginPath();
