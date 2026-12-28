@@ -797,7 +797,7 @@ const World = (fields, core) => {
       at = new Map(B.map((b, i) => [b, i])),
       L = W.links.filter(l => at.has(l.a) && at.has(l.b)).slice(-LINKS);
     W.near = W.gap < (W.near ? 0.75 : 0.65);
-    const table = core.door(fields[+!!(W.near || W.fine)], W.cut); // the fields of both sides are joined on the present doors
+    const table = core.door(fields[+(W.near || W.fine || !!W.bend)], W.cut); // the fields of both sides are joined on the present doors
     PAR.set([T, B.length, L.length, table, W.cut, +!W.calm, ...W.G, ...ROOM, RIM, W.wall, W.rub, W.bounce]);
     PAR[90] = W.fieldCut;
     W.mouths.forEach((g, k) =>

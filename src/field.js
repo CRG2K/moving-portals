@@ -421,7 +421,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
     t[2] = c;
   };
 
-  // Points t in (0, 1) and weights of the Gauss rule
+  // Points of the Gauss rule in (0, 1)
   const gauss = n =>
     Array.from({ length: n }, (_, i) => {
       let z = Math.cos((PI * (i + 0.75)) / (n + 0.5)),
@@ -437,69 +437,26 @@ const Field = (L = 5, nt = 7, np = 14) => {
         d = (n * (z * a - b)) / (z * z - 1);
         z -= a / d;
       }
-      return [(1 + z) / 2, 1 / ((1 - z * z) * d * d)];
+      return (1 + z) / 2;
     });
-  // The sample points of a door in rows from the centre to the rim, t = 0 at the rim. In a flat door every second row is turned
-  // by half a step. In a bulging one opposite points lie on one line through the centre.
-  const grid = (nt, np, turned) => {
+  // The sample points of a door in rows from the centre to the rim, t = 0 at the rim. Every second row is turned by half a
+  // step.
+  const grid = (nt, np) => {
     const TT = [],
-      AZ = [],
-      WT = [];
-    for (const [t, w] of gauss(nt))
+      AZ = [];
+    for (const t of gauss(nt))
       for (let k = 0; k < np; k++) {
-        AZ.push((TAU * (k + 0.5 * (turned * (TT.length / np) % 2))) / np);
+        AZ.push((TAU * (k + 0.5 * ((TT.length / np) % 2))) / np);
         TT.push(t);
-        WT.push((w * TAU) / np);
       }
-    return { nt, np, TT, AZ, WT };
+    return { nt, np, TT, AZ };
   };
-  const FLAT = grid(nt, np, 1),
-    BENT = grid(8, 16, 0),
+  const FLAT = grid(nt, np),
+    BENT = grid(8, 16),
     MOST = Math.max(M, BENT.TT.length);
-  // How the fields of both mouths are joined on a door. At the door the sum S_j of a basis function on both faces has no edge at
-  // the rim, and the difference D_j vanishes there. For harmonic functions F without an edge, Green's formula says that
-  //   int (F dD_l/dn - D_l dF/dn)
-  // is the same for every surface on the rim. It gives the shares c_j in F = sum c_j S_j from the values and slopes of F on the
-  // surface in use. Shares of higher orders do not enter. The same holds with S and D exchanged.
-  const inverse = (A, n) => {
-    const f = lu(A, n),
-      o = new Float64Array(n * n);
-    for (let j = 0; j < n; j++) {
-      const e = new Float64Array(n);
-      e[j] = 1;
-      solve(f, e);
-      for (let i = 0; i < n; i++) o[i * n + j] = e[i];
-    }
-    return o;
-  };
-  const green = (F, G, area, M) => {
-    // F and G: values and slopes of the functions to fit and of those to multiply with, one row of 2 M numbers for each
-    const A = new Float64Array(N * N),
-      P = new Float64Array(2 * M * N),
-      o = new Float64Array(2 * M * N);
-    for (let l = 0; l < N; l++)
-      for (let i = 0; i < M; i++) {
-        P[l * 2 * M + i] = area[i] * G[l * 2 * M + M + i];
-        P[l * 2 * M + M + i] = -area[i] * G[l * 2 * M + i];
-      }
-    for (let l = 0; l < N; l++) for (let j = 0; j < N; j++) A[l * N + j] = line(P, l * 2 * M, F, j * 2 * M, 2 * M);
-    const B = inverse(A, N);
-    for (let l = 0; l < N; l++)
-      for (let j = 0; j < N; j++) for (let i = 0; i < 2 * M; i++) o[l * 2 * M + i] += B[l * N + j] * P[j * 2 * M + i];
-    return o;
-  };
-  // Integrals from the centre to the points s of a line through it, for a function given at these points
-  const primitive = s => {
-    const n = s.length,
-      g = gauss(n).map(([t, w]) => [t, w]);
-    return s.map(b =>
-      s.map((p, j) => g.reduce((q, [t, w]) => q + w * b * s.reduce((v, r, k) => (k == j ? v : (v * (t * b - r)) / (p - r)), 1), 0))
-    );
-  };
-
   // For each angle of the door: the sample points, the basis functions on both of its faces, and the tables that join the fields.
   const door = memo(cut => {
-    const { nt, np, TT, AZ, WT } = cut ? BENT : FLAT,
+    const { nt, np, TT, AZ } = cut ? BENT : FLAT,
       M = TT.length,
       a = Math.tan(cut / 2),
       Y = [],
@@ -581,43 +538,6 @@ const Field = (L = 5, nt = 7, np = 14) => {
         wn: PS.slice(M, 2 * M).map(v => v * S0)
       });
     for (const f of [0, 1]) F[f].forEach(([, g], i) => g.forEach((v, j) => (G[3 * i * NN + j] += v)));
-    if (cut) {
-      const area = TT.map((t, i) => (WT[i] * t * (1 + a * a) ** 2) / (1 + a * a * (1 - t * t)) ** 2);
-      for (let j = 0; j < N; j++)
-        for (let i = 0; i < M; i++)
-          for (const T of [B, C]) {
-            T[j * 2 * M + i] /= Math.sqrt(TT[i]);
-            T[j * 2 * M + M + i] /= TT[i] * 0.5;
-          }
-      const PS = green(B, C, area, M),
-        PD = green(C, B, area, M),
-        PG = new Float64Array(3 * M * n),
-        // the change of the potential from the centre to every point follows from the gradient along the lines through the centre
-        rows = Array.from({ length: nt }, (_, e) => Math.sqrt(1 - TT[e * np] ** 2)),
-        I = primitive([...rows, ...rows.map(v => -v)]);
-      for (let l = 0; l < n; l++)
-        for (let e = 0; e < nt; e++)
-          for (let q = 0; q < np; q++) {
-            const i = e * np + q,
-              f = PS[(l + 1) * 2 * M + i],
-              m = PS[(l + 1) * 2 * M + M + i];
-            for (let d = 0; d < 3; d++) PG[l * 3 * M + 3 * i + d] += m * nn[i][d];
-            for (let c = 0; c < 2 * nt; c++) {
-              const o = (c % nt) * np + ((q + (c < nt ? 0 : np / 2)) % np), // the point on the line, seen in the direction of i
-                r = rows[c % nt],
-                b = 1 + a * a * r * r,
-                k = (f * I[e][c] * (1 + a * a)) / b / b,
-                s = c < nt ? 1 : -1;
-              const T = [
-                (1 - a * a * r * r) * Math.cos(AZ[i]),
-                (1 - a * a * r * r) * Math.sin(AZ[i]),
-                2 * a * r * s
-              ];
-              for (let d = 0; d < 3; d++) PG[l * 3 * M + 3 * o + d] += k * T[d];
-            }
-          }
-      return tables(PG, PS, PD);
-    }
     const PG = pinv(A, 3 * M, n),
       PS = pinv(B, 2 * M, N),
       PD = pinv(C, 2 * M, N);
