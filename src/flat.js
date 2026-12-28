@@ -16,21 +16,29 @@ const Flat = (cv, W, view) => {
     turn = 0,
     nx = 0,
     nz = 0;
-  // Colour for a pull of the size m. In the empty room it is 3.
-  const RAMP = [
-      [0, [15, 24, 32]],
-      [1.5, [24, 58, 78]],
-      [3, [38, 100, 105]],
-      [6, [150, 135, 62]],
-      [12, [218, 105, 38]],
-      [30, [240, 60, 40]]
+  // Colour for a pull of the size m: dark where it is as in a room without portals, orange where it is stronger, blue where weaker
+  const DARK = [17, 26, 33],
+    MORE = [
+      [0, DARK],
+      [1.5, [74, 52, 38]],
+      [4, [168, 88, 34]],
+      [12, [240, 122, 40]],
+      [40, [255, 196, 110]]
+    ],
+    LESS = [
+      [0, DARK],
+      [0.5, [24, 58, 84]],
+      [1, [44, 118, 158]]
     ],
     colour = m => {
+      const G = no(W.G),
+        L = m >= G ? MORE : LESS,
+        q = m >= G ? m - G : 1 - m / G;
       let i = 1;
-      while (i < RAMP.length - 1 && m > RAMP[i][0]) i++;
-      const [a, A] = RAMP[i - 1],
-        [b, B] = RAMP[i],
-        f = Math.max(0, Math.min(1, (m - a) / (b - a)));
+      while (i < L.length - 1 && q > L[i][0]) i++;
+      const [a, A] = L[i - 1],
+        [b, B] = L[i],
+        f = Math.max(0, Math.min(1, (q - a) / (b - a)));
       return A.map((v, k) => Math.round(v + (B[k] - v) * f));
     };
   const field = () => {
@@ -99,7 +107,20 @@ const Flat = (cv, W, view) => {
   const css = (c, a = 1) => `rgba(${c.map(v => Math.round(255 * Math.min(1, v))).join()},${a})`,
     INK = ['#ff8a1f', '#4b9dff'];
   // A way from x to y in pieces that end at the doors
-  const pieces = (x, y) => {
+  const pieces = (x, y, first) => {
+    if (first) {
+      // the way starts at `first`, and only the part from x to y is wanted
+      let d = add(y, x, -1),
+        a = first,
+        e = sc(add(x, first, -1), 1 / 12);
+      for (let i = 0; i < 12; i++) {
+        const c = add(a, e),
+          w = W.crossed(a, c);
+        a = W.along(w, c);
+        for (const k of w) [d, e] = [W.passDir(k, d), W.passDir(k, e)];
+      }
+      return pieces(a, add(a, d));
+    }
     const L = [],
       n = Math.max(2, Math.ceil(no(add(y, x, -1)) / 0.02));
     let d = sc(add(y, x, -1), 1 / n),
@@ -143,7 +164,7 @@ const Flat = (cv, W, view) => {
         const m = no(p.g),
           [a, b] = at(p.x);
         if (m < 0.05) {
-          pen.fillStyle = '#f4eedd90';
+          pen.fillStyle = '#f4eedd50';
           pen.fillRect(a - 1, b - 1, 2, 2);
           continue;
         }
@@ -151,7 +172,7 @@ const Flat = (cv, W, view) => {
           u = p.g[0] / m,
           v = -p.g[2] / m,
           q = Math.min(5, 0.4 * l);
-        pen.strokeStyle = '#f4eeddc0';
+        pen.strokeStyle = '#f4eedd78';
         pen.lineWidth = 1.3;
         pen.beginPath();
         pen.moveTo(a - (u * l) / 2, b - (v * l) / 2);
@@ -208,6 +229,37 @@ const Flat = (cv, W, view) => {
     for (const H of W.wheels) for (const e of W.paddles(H)) rod(H.c, add(H.c, e, H.R), H.r, view.HUE[1]);
     for (const E of W.emitters) if (E.nozzle) rod(E.at, add(E.at, E.dir, 0.16), 0.12, [0.5, 0.55, 0.57]);
     for (const l of W.links) if (l.show) rod(l.a.x, W.seen(l.w, l.b.x), l.r * l.a.size, view.HUE[l.hue]);
+    // cubes are solid: lines from side to side, each cut at the doors
+    for (const b of W.balls) {
+      if (b.kind != 'cube' || !b.lead) continue;
+      const B = W.body(b),
+        at0 = q => {
+          if (q === b) return b.x;
+          const l = W.links.find(l => l.a === b && l.b === q);
+          return l && W.seen(l.w, q.x);
+        },
+        C = B.map(at0);
+      if (B[0] !== b || C.length != 8 || C.some(q => !q)) continue;
+      const mid = (i, j) => sc(add(C[i], C[j]), 0.5),
+        [o, u, v] = [mid(0, 2), mid(1, 3), mid(4, 6)],
+        n = Math.ceil((no(add(v, o, -1)) * s) / 2);
+      pen.globalAlpha = b.size;
+      pen.lineCap = 'butt';
+      for (let i = 0; i <= n; i++) {
+        const d = sc(add(v, o, -1), i / n);
+        pen.strokeStyle = css(sc(view.HUE[b.hue], 0.72));
+        pen.lineWidth = 3;
+        for (const [p, q] of pieces(add(o, d), add(u, d), b.x)) {
+          pen.beginPath();
+          pen.moveTo(...at(p));
+          pen.lineTo(...at(q));
+          pen.stroke();
+        }
+      }
+      pen.globalAlpha = 1;
+      pen.lineCap = 'round';
+    }
+    for (const l of W.links) if (l.show && l.a.kind == 'cube') rod(l.a.x, W.seen(l.w, l.b.x), l.r * l.a.size, view.HUE[l.hue]);
     for (const b of W.balls) ball(b.x, b.r * b.size, view.HUE[b.hue]);
     // the arm of a swinging portal
     for (const G of W.mouths) {
@@ -245,6 +297,12 @@ const Flat = (cv, W, view) => {
         if (Math.abs(t) > 1e-6) z = (o - Math.sqrt(Math.max(0, o * o + t * t * (1 - rr)))) / t;
         L.push(at(lab(G, [...y, z])));
       }
+      pen.lineWidth = 14;
+      pen.globalAlpha = 0.22;
+      pen.beginPath();
+      L.forEach((p, i) => (i ? pen.lineTo(p[0], p[1]) : pen.moveTo(p[0], p[1])));
+      pen.stroke();
+      pen.globalAlpha = 1;
       pen.lineWidth = 4;
       pen.beginPath();
       L.forEach((p, i) => (i ? pen.lineTo(p[0], p[1]) : pen.moveTo(p[0], p[1])));
