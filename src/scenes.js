@@ -176,7 +176,7 @@ const SCENES = () => {
     'shape',
     'Flat or half-sphere?',
     'The opening of the portals switches between a flat disc and a half-sphere. The cubes come out at the same speeds with both.',
-    W => halfway(W, [PI / 2, 0]),
+    W => halfway(W, [1.5, 0]),
     { look: [0, 0, -0.5], percent: 1.7 }
   );
   scene(
