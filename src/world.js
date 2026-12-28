@@ -90,22 +90,26 @@ const World = (fields, core) => {
   // Passage through the portal.
   // Angle of the point x around the rim of mouth k, measured from the door, in the interval (-pi, pi).
   const phase = (g, cut, k, x) => wrap(angle(rel(g[k], x)) - cut);
-  // Lists the doors crossed on a short path from x0 to x1 while the mouths move from g0 to g1 and the doors from
+  // Lists the doors crossed on a short path from x0 to x1 while the mouths move from g0 to g1 and the doors turn from the angle
   // c0 to c1. All passages in the simulation are detected here.
   const doors = (x0, x1, g0, g1, c0, c1) => {
-    const w = [];
-    for (let more = true; more && w.length < 4;) {
-      more = false;
-      for (let k = 0; k < g1.length; k++) {
-        if (w.length && (k == w.at(-1) || k == (w.at(-1) ^ 1))) continue;
-        if (Math.abs(phase(g1, c1, k, x1) - phase(g0, c0, k, x0)) > PI) {
-          w.push(k);
-          x0 = thru(g0, k, x0);
-          x1 = thru(g1, k, x1);
-          more = true;
-          break;
-        }
-      }
+    const w = [],
+      // the angles around both rims, followed along the path. A door is passed when one of them is more than pi away from c1
+      ang = [0, 1].map(k => {
+        const a = phase(g0, c0, k, x0) + c0;
+        return a + wrap(angle(rel(g1[k], x1)) - a);
+      });
+    while (w.length < 4) {
+      // turning doors sweep over a point in the order of the angles, so the greatest one counts first
+      const k = +(Math.abs(ang[1] - c1) > Math.abs(ang[0] - c1)),
+        at = ang[k];
+      if (Math.abs(at - c1) <= PI) break;
+      const turn = at > c1 ? -2 * PI : 2 * PI;
+      w.push(k);
+      x1 = thru(g1, k, x1);
+      ang[k ^ 1] = at + turn;
+      const a = angle(rel(g1[k], x1));
+      ang[k] = a + 2 * PI * Math.ceil((Math.min(at, at + turn) - a) / (2 * PI));
     }
     return w;
   };
@@ -138,6 +142,30 @@ const World = (fields, core) => {
   W.into = x => doors(x, x, W.mouths, W.mouths, W.fieldCut, W.cut);
   W.out = x => doors(x, x, W.mouths, W.mouths, W.cut, W.fieldCut);
   // Maps a point or a direction through the door k.
+  // The same way backwards
+  const back = w => w.map(k => k ^ 1).reverse(),
+    alongV = (w, x, v) => {
+      for (const k of w) [x, v] = thruV(W.mouths, k, x, v);
+      return [x, v];
+    };
+  // The place and the velocity of a bead in room coordinates
+  W.room = b => alongV(W.out(b.x), b.x, b.v);
+  // Moves a bead a little, to the place x and the velocity v in room coordinates.
+  const nudge = (b, x, v) => {
+    const y = b.x;
+    [b.x, b.v] = alongV(back(W.out(y)), x, v);
+    step1(b, y, W.mouths, W.mouths);
+  };
+  // Gives all beads in room coordinates and lets the doors be the flattest ones, until setDoor bends them again. g: the mouths
+  // to which the present velocities of the beads belong
+  const flatten = (g = W.mouths) => {
+    if (W.cut == W.fieldCut) return;
+    for (const b of W.balls) step1(b, b.x, g, g, W.cut, W.fieldCut);
+    W.cut = W.fieldCut;
+  };
+  // The doors between the ends of a link, in room coordinates
+  const between = l =>
+    W.cut == W.fieldCut ? l.w : tidy([...back(W.out(l.a.x)), ...l.w, ...W.out(l.b.x)]);
   W.pass = (k, x) => thru(W.mouths, k, x);
   W.passDir = (k, u) => mv(W.mouths[k ^ 1].Q, tv(W.mouths[k].Q, u));
   W.endMoved = (w, k, first) => endMoved(w, k, first);
@@ -149,8 +177,8 @@ const World = (fields, core) => {
   };
   const passed = (b, k) => {
     b.w0.push(k);
+    (b.new ||= []).push(k);
     b.pend = tidy([...b.pend, k]);
-    b.laps = (b.laps || 0) + 1;
     // a finger pulls the ball on from the other side of the door
     for (const h of W.hands.values())
       if (h.b === b) {
@@ -650,49 +678,51 @@ const World = (fields, core) => {
   // Takes mouth k to its goal at once, without passing through the space between. A body that is partly through a door
   // is put together on one side first.
   W.jump = k => {
+    flatten();
     for (const l of W.links) {
       if (!l.w.length) continue;
-      const B = W.body(l.a),
-        root = l.a,
-        done = new Map([[root, []]]),
-        todo = [root];
-      for (const a of todo)
-        for (const m of W.links)
-          if (m.a === a || m.b === a) {
-            const b = m.a === a ? m.b : m.a,
-              w = m.a === a ? m.w : m.w.map(e => e ^ 1).reverse();
-            if (done.has(b)) continue;
-            done.set(b, [...done.get(a), ...w]);
-            todo.push(b);
-          }
-      const X = B.map(b => seen(W.mouths, done.get(b) || [], b.x));
-      B.forEach((b, i) => {
-        if (done.get(b)?.length) b.v = root.v.slice();
-        b.x = X[i];
-      });
-      for (const m of W.links) if (done.has(m.a)) m.w = [];
+      for (const [q, w] of reach(l.a)) {
+        if (w.length) q.v = l.a.v.slice();
+        q.x = seen(W.mouths, w, q.x);
+      }
+      for (const m of W.links) if (m.a.part === l.a.part) m.w = [];
     }
     const g = W.mouths[k];
     g.T = { c: g.goal.c.slice(), Q: g.goal.Q.slice(), V: z3(), O: z3() };
     const p = pose(k, 0);
     Object.assign(g, { c: p.c, Q: p.Q.slice(), V: z3(), O: z3(), a: z3(), dO: z3(), on: true });
+    setDoor();
     W.wake();
   };
   // The field at the points X: g, the acceleration of a ball at rest, A, minus the velocity of space, and w, its rotation.
   const PTS = core.f64(core.ex.points(), 9 * 4096);
-  W.fieldsAt = X => {
-    if (!W.calm) return X.map(() => ({ g: W.G, A: z3(), w: z3() }));
+  // The points belong to the doors at the angle `cut`, and a ball at rest is at rest in these coordinates.
+  W.fieldsAt = (X, cut = W.cut) => {
+    if (!W.calm)
+      return X.map(x => {
+        // gravity as in the games is the same everywhere in the room
+        let g = W.G,
+          y = x,
+          u = z3();
+        const w = cut == W.fieldCut ? [] : W.out(x);
+        for (const k of w) y = thru(W.mouths, k, y);
+        for (const k of back(w)) {
+          [y, u] = thruV(W.mouths, k, y, u);
+          g = W.passDir(k, g);
+        }
+        return { g, A: sc(u, -1), w: z3() };
+      });
     X.forEach((x, i) => PTS.set(x, 9 * i));
-    core.ex.field_at(X.length);
+    core.ex.field_at(X.length, cut);
     const at = i => Array.from(PTS.subarray(i, i + 3));
     return X.map((_, i) => ({ g: at(9 * i), A: at(9 * i + 3), w: at(9 * i + 6) }));
   };
-  W.pull = x => W.fieldsAt([x])[0].g;
+  W.pull = x => W.fieldsAt([x], W.fieldCut)[0].g; // at the place x of the room
   // Balls.
   // The flight of a ball over the time h in the present field, for aiming. The angles around the rims are followed by `doors`.
   const flight = (x, v, h) => {
     const acc = (x, v) => {
-        const q = W.fieldsAt([x])[0];
+        const q = W.fieldsAt([x], W.fieldCut)[0];
         return add(q.g, cr(v, q.w), 2);
       },
       u = add(v, acc(add(x, v, h / 2), v), h);
@@ -731,21 +761,23 @@ const World = (fields, core) => {
     for (const e of W.paddles(H))
       for (const b of W.balls) {
         if (b.gone) continue;
-        const y = add(b.x, H.c, -1),
+        let [x, v] = W.room(b);
+        const y = add(x, H.c, -1),
           s = Math.max(0, Math.min(H.R, dot(y, e))),
           p = add(H.c, e, s),
-          n = add(b.x, p, -1),
+          n = add(x, p, -1),
           d = no(n);
         if (d > b.r + H.r || d < 1e-9) continue;
         const u = sc(n, 1 / d),
           arm = dot(H.u, cr(add(p, H.c, -1), u)),
-          vr = dot(b.v, u) - H.w * arm;
-        b.x = add(b.x, u, b.r + H.r - d);
+          vr = dot(v, u) - H.w * arm;
+        x = add(x, u, b.r + H.r - d);
         if (vr < 0) {
           const j = (-1.3 * vr) / (1 / b.w + (arm * arm) / H.I);
-          b.v = add(b.v, u, j / b.w);
+          v = add(v, u, j / b.w);
           H.w -= (j * arm) / H.I;
         }
+        nudge(b, x, v);
         b.rest = 0;
       }
   };
@@ -784,7 +816,14 @@ const World = (fields, core) => {
       BE[o + 9] = +b.in;
       BE[o + 10] = b.wire && W.wires ? W.wires.d : -1;
       BE[o + 11] = b.part ? kinds.get(b.part) : 0;
-      BE.set(sc(add(b.pull || z3(), b.v, -W.air), m), o + 13);
+      let f = b.pull || z3();
+      if (W.air) {
+        // the air is at rest in the room
+        let u = sc(W.room(b)[1], -W.air);
+        for (const k of back(W.out(b.x))) u = W.passDir(k, u);
+        f = add(f, u);
+      }
+      BE.set(sc(f, m), o + 13);
       b.pull = null;
     });
     L.forEach((l, i) => {
@@ -798,11 +837,8 @@ const World = (fields, core) => {
     for (let i = 0; i < PAR[88]; i++) passed(B[EV[2 * i]], EV[2 * i + 1]);
     if (W.onhit) for (let i = 0; i < PAR[89]; i++) if (HITS[2 * i] > 0.3) W.onhit(HITS[2 * i], HITS[2 * i + 1]);
     B.forEach((b, i) => {
-      if (b.pin) return;
-      const o = 16 * i,
-        x = Array.from(BE.subarray(o, o + 3));
-      b.rest = no(add(x, b.x, -1)) < 2e-4 ? b.rest + 1 : 0;
-      b.x = x;
+      const o = 16 * i;
+      b.x = Array.from(BE.subarray(o, o + 3));
       b.v = Array.from(BE.subarray(o + 3, o + 6));
       b.in = !!BE[o + 9];
     });
@@ -832,7 +868,10 @@ const World = (fields, core) => {
   };
   const stepOnce = T => {
     emit();
+    const M = W.mouths.map(g => ({ ...g }));
     for (let k = 0; k < 2; k++) if (W.driven(k) && W.mouths[k].on) drive(k);
+    // after a sudden change of a speed the beads keep their velocities in the room
+    if (W.mouths.some((g, k) => no(add(g.V, M[k].V, -1)) + no(add(g.O, M[k].O, -1)) > 1e-12)) flatten(M);
     setDoor();
     const A = W.mouths.map(g => ({ ...g })),
       B = W.mouths;
@@ -847,22 +886,24 @@ const World = (fields, core) => {
     W.still = !moving && !W.wasMoving;
     W.wasMoving = moving;
     onWires();
-    if (W.wheels.length) {
-      const X0 = W.balls.map(b => b.x);
-      for (const H of W.wheels) turnWheel(H, T);
-      W.balls.forEach((b, i) => {
-        if (b.x !== X0[i]) step1(b, X0[i], B, B);
-      });
+    for (const H of W.wheels) turnWheel(H, T);
+    for (const b of W.balls) {
+      const [x, v] = W.room(b);
+      // the rods of a body can press its beads into a wall
+      if (b.in && b.part && x.some((q, d) => Math.abs(q) > ROOM[d]))
+        nudge(
+          b,
+          x.map((q, d) => Math.max(-ROOM[d], Math.min(ROOM[d], q))),
+          v.map((q, d) => (Math.abs(x[d]) > ROOM[d] && q * x[d] > 0 ? 0 : q))
+        );
+      b.rest = no(add(x, b.at || z3(), -1)) < 2e-4 ? b.rest + 1 : 0;
+      b.at = x;
+      // the doors passed in room coordinates
+      const o = W.out(b.x);
+      b.laps = (b.laps || 0) + tidy([...back(b.o || []), ...(b.new || []), ...o]).length;
+      b.o = o;
+      b.new = [];
     }
-    // the rods of a body can press its beads into a wall
-    for (const b of W.balls)
-      if (b.in && b.part)
-        for (let d = 0; d < 3; d++)
-          if (Math.abs(b.x[d]) > ROOM[d]) {
-            const s = Math.sign(b.x[d]);
-            b.x[d] = s * ROOM[d];
-            if (b.v[d] * s > 0) b.v[d] = 0;
-          }
     for (const [i, b] of W.balls.entries()) {
       b.size += ((b.gone ? 0 : 1) - b.size) * (1 - Math.exp(-T * 14));
       if (!b.part || b.lead) leave(b, i, moving, A, B, T);
@@ -961,7 +1002,7 @@ const World = (fields, core) => {
     }
   };
   // Whether a rigid body is partly through a door. It is pulled gently then, so that the rim can hold it.
-  const halfway = b => b.part && !b.soft && W.links.some(l => l.a.part === b.part && l.w.length);
+  W.halfway = b => !!b.part && W.links.some(l => l.a.part === b.part && between(l).length);
   // A dragged ball follows its finger like a critically damped spring. A rigid body is pulled as a whole.
   const pullBalls = T => {
     for (const h of W.hands.values()) {
@@ -969,9 +1010,16 @@ const World = (fields, core) => {
       if (!b) continue;
       if (b.gone || !W.balls.includes(b)) continue;
       // behind a door the finger can point outside the room
-      const to = b.in ? h.T.map((v, d) => Math.max(-ROOM[d], Math.min(ROOM[d], v))) : h.T,
+      const o = W.out(b.x),
+        to = b.in
+          ? along(
+              W.mouths,
+              back(o),
+              along(W.mouths, o, h.T).map((v, d) => Math.max(-ROOM[d], Math.min(ROOM[d], v)))
+            )
+          : h.T,
         w = 20,
-        a = cap(add(sc(add(to, b.x, -1), w * w), add(h.Tv, b.v, -1), 2 * w), halfway(b) ? 120 : 400),
+        a = cap(add(sc(add(to, b.x, -1), w * w), add(h.Tv, b.v, -1), 2 * w), !b.soft && W.halfway(b) ? 120 : 400),
         L = b.part && !b.soft ? W.body(b) : [b];
       for (const q of L) {
         if (q.pin) continue;
@@ -979,24 +1027,48 @@ const World = (fields, core) => {
         q.rest = 0;
       }
       if (b.pin) {
-        const x0 = b.x,
-          d = cap(add(to, b.x, -1), 6 * T);
-        for (const q of b.soft ? [b] : W.body(b)) q.x = add(q.x, d);
-        step1(b, x0, W.mouths, W.mouths);
+        const d = cap(add(along(W.mouths, o, to), along(W.mouths, o, b.x), -1), 6 * T);
+        W.rearrange(b, (x, v) => [add(x, d), v], b.soft);
       }
     }
   };
   // Bodies. A body is a single ball or several beads joined by links, all with the same `part`.
   W.body = b => (b.part ? W.balls.filter(q => q.part === b.part && !q.gone) : [b]);
+  // The doors on the way from the bead b along the links to every bead of its body
+  const reach = b => {
+    const ways = new Map([[b, []]]);
+    if (b.part)
+      for (const [a, w] of ways)
+        for (const l of W.links) {
+          if (l.a === a && !ways.has(l.b)) ways.set(l.b, tidy([...w, ...l.w]));
+          if (l.b === a && !ways.has(l.a)) ways.set(l.a, tidy([...w, ...back(l.w)]));
+        }
+    return ways;
+  };
+  // The ways that lead from the beads of a body to the room coordinates of its bead b. Seen from there, the body is in one piece.
+  const whole = b => {
+    const ways = reach(b),
+      o = W.out(b.x);
+    return W.body(b).map(q => [q, tidy([...back(ways.get(q) || []), ...o])]);
+  };
+  // The centre of a body in the room coordinates of its bead b
   W.centre = b => {
-    const L = W.body(b);
     let c = z3(),
       m = 0;
-    for (const q of L) {
-      c = add(c, q.x, q.w);
+    for (const [q, w] of whole(b)) {
+      c = add(c, along(W.mouths, w, q.x), q.w);
       m += q.w;
     }
-    return m ? sc(c, 1 / m) : b.x.slice();
+    return m ? sc(c, 1 / m) : W.room(b)[0];
+  };
+  // Changes the places and velocities of the beads of a body, or only of its bead b. `f` gets both in the room coordinates of
+  // the bead b and returns the new ones.
+  W.rearrange = (b, f, alone) => {
+    for (const [q, w] of alone ? [[b, W.out(b.x)]] : whole(b)) {
+      const y = q.x;
+      [q.x, q.v] = alongV(back(w), ...f(...alongV(w, y, q.v), q));
+      step1(q, y, W.mouths, W.mouths);
+    }
   };
   W.remove = b => {
     for (const q of W.body(b)) q.gone = true;
@@ -1047,7 +1119,13 @@ const World = (fields, core) => {
   // Adds a body at x with velocity v and returns its first bead. Options: size, hue, w (mass), Q (rotation).
   // Mass of a whole body of each kind in units of a ball. It is spread evenly over its beads.
   const MASS = { rope: 1.2, chain: 6, cube: 2, domino: 1.6, person: 2 };
-  W.spawn = (kind, x, v = z3(), o = {}) => {
+  W.spawn = (kind, x, v, o) => {
+    const b = make(kind, x, v, o);
+    // x and v are given in room coordinates
+    if (b.x) for (const q of W.body(b)) step1(q, q.x, W.mouths, W.mouths, W.fieldCut, W.cut);
+    return b;
+  };
+  const make = (kind, x, v = z3(), o = {}) => {
     const z = o.size ?? 1,
       hue = o.hue ?? 0,
       w = o.w ?? 1,
@@ -1112,18 +1190,16 @@ const World = (fields, core) => {
   // Adds the rotation rate o to a body, or turns it by the vector o at once.
   W.whirl = (b, o, now) => {
     const c = W.centre(b);
-    if (W.links.some(l => l.a.part === b.part && l.w.length)) return;
-    for (const q of W.body(b)) {
-      if (now) q.x = add(c, mv(turn(o, 1), add(q.x, c, -1)));
-      else q.v = add(q.v, cr(o, add(q.x, c, -1)));
-    }
+    W.rearrange(b, (x, v) => (now ? [add(c, mv(turn(o, 1), add(x, c, -1))), v] : [x, add(v, cr(o, add(x, c, -1)))]));
     W.wake();
   };
   W.wake = () => {
     for (const b of W.balls) {
       b.rest = 0;
       // after the room became smaller
-      if (b.in) b.x = b.x.map((v, d) => Math.max(b.r - ROOM[d], Math.min(ROOM[d] - b.r, v)));
+      if (!b.in) continue;
+      const [x, v] = W.room(b);
+      nudge(b, x.map((q, d) => Math.max(b.r - ROOM[d], Math.min(ROOM[d] - b.r, q))), v);
     }
   };
   // Size of a body, as a multiple of the usual size of its kind.
@@ -1131,10 +1207,10 @@ const World = (fields, core) => {
   // Changes the radius and the mass of a body.
   W.resize = (b, f) => {
     const c = W.centre(b);
+    if (!b.soft) W.rearrange(b, (x, v) => [add(c, add(x, c, -1), f), v]);
     for (const q of W.body(b)) {
       q.scale = W.sizeOf(q) * f;
       q.r *= f;
-      if (!b.soft) q.x = add(c, add(q.x, c, -1), f);
     }
     for (const l of W.links)
       if (b.part && l.a.part === b.part) {
@@ -1222,17 +1298,21 @@ const World = (fields, core) => {
     if (W.wires)
       for (const b of W.balls) {
         if (!b.wire) continue;
+        const [x, v] = W.room(b);
         let q = null,
           m = 9;
         for (const a of W.wires.at) {
-          const e = [0, 1, 2].map(i => (i == W.wires.d ? 0 : a[i] - b.x[i]));
+          const e = [0, 1, 2].map(i => (i == W.wires.d ? 0 : a[i] - x[i]));
           if (no(e) < m) {
             m = no(e);
             q = e;
           }
         }
-        b.x = add(b.x, q);
-        b.v = b.v.map((v, i) => (i == W.wires.d ? v : 0));
+        nudge(
+          b,
+          add(x, q),
+          v.map((v, i) => (i == W.wires.d ? v : 0))
+        );
       }
   };
   W.addEmitter = E => {
@@ -1264,6 +1344,7 @@ const World = (fields, core) => {
     let any = false;
     for (const g of W.mouths) {
       const n = Math.ceil(Math.max(no(add(g.goal.c, g.T.c, -1)) / 0.04, no(spinOf(g.T.Q, g.goal.Q, 1)) / 0.04));
+      if (n) flatten();
       for (let i = 0; i < Math.min(n, 60); i++) {
         const A = W.mouths.map(g => ({ ...g })),
           e = 1 / (n - i),
@@ -1284,14 +1365,14 @@ const World = (fields, core) => {
           drive(W.mouths.indexOf(g));
           break;
         }
-        for (const b of W.balls) step1(b, b.x, A, W.mouths);
+        for (const b of W.balls) if (!b.pin) step1(b, b.x, A, W.mouths);
       }
     }
     if (any) W.refresh();
     return any;
   };
   // Plain copy of everything in the room, for undo, rewinding and links.
-  const KEEP = 'cut bend G speed bounce wall rub air calm frame phase t wires jam near gap'.split(' '),
+  const KEEP = 'cut fieldCut bend G speed bounce wall rub air calm frame phase t wires jam near gap'.split(' '),
     deep = v =>
       Array.isArray(v)
         ? v.map(deep)
@@ -1302,7 +1383,7 @@ const World = (fields, core) => {
     world: deep(Object.fromEntries(KEEP.map(k => [k, W[k]]))),
     room: ROOM.slice(),
     mouths: deep(W.mouths),
-    balls: W.balls.filter(b => !b.gone).map(({ trail, x0, w0, pend, run, v0, ...b }) => deep(b)),
+    balls: W.balls.filter(b => !b.gone).map(({ trail, x0, w0, pend, run, v0, at, new: _, ...b }) => deep(b)),
     links: W.links.filter(l => !l.a.gone && !l.b.gone).map(l => deep({ ...l, a: l.a.id, b: l.b.id })),
     wheels: deep(W.wheels),
     bars: deep(W.bars),
@@ -1311,7 +1392,7 @@ const World = (fields, core) => {
   W.load = s => {
     const q = deep(s),
       by = new Map();
-    Object.assign(W, q.world);
+    Object.assign(W, { fieldCut: 0 }, q.world);
     W.hands.clear();
     W.mouths = q.mouths.map(g => ({ go: 1, ...g, dragged: false }));
     W.balls = q.balls.map(b => ({ ...b, trail: [], x0: b.x, pend: [], w0: [] }));
@@ -1319,6 +1400,7 @@ const World = (fields, core) => {
       by.set(b.id, b);
       ids = Math.max(ids, b.id);
     }
+    for (const b of W.balls) b.o = W.out(b.x);
     W.links = q.links.map(l => ({ ...l, a: by.get(l.a), b: by.get(l.b) }));
     W.wheels = q.wheels;
     W.bars = q.bars;

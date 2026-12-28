@@ -24,12 +24,13 @@ static Row *row(int kind, D lo, D hi, D err) { // a row that finds no room is dr
 }
 // Adds w f.u, where u is the velocity of bead b, or of its image seen through the doors of `path` (entered in this order).
 static void on_bead(Row *r, int b, const int *path, int np, const D *f, D w) {
-  D x[3], u[3] = {0, 0, 0}, d[3] = {f[0], f[1], f[2]};
-  for (int i = 0; i < 3; i++) x[i] = B[b].x[i];
+  const int held = B[b].pin == 1;
+  D x[3], u[3], d[3] = {f[0], f[1], f[2]};
+  for (int i = 0; i < 3; i++) x[i] = B[b].x[i], u[i] = held ? B[b].v[i] : 0;
   for (int j = 0; j < np; j++) pass(path[j], x, u); // the image of a bead at rest moves with the mouths
   for (int j = np - 1; j >= 0; j--) turn_thru(path[j] ^ 1, d, d);
   r->speed += w * dot(f, u);
-  if (B[b].pin == 1) return;
+  if (held) return;
   int j = 0;
   while (j < r->nb && r->b[j] != b) j++;
   if (j == 4) return;
@@ -69,10 +70,6 @@ static int near_rim(int k, const D *x, D r, D *n, D *depth, D *p) { // a ball of
   y[0] /= h, y[1] /= h, y[2] = 0;
   lab(now.g + k, y, p);
   return 1;
-}
-static D side(const D *q) { // distance of a point from the surface of the door, with the sign of its side; q in the axes of the mouth
-  const D a = tan(W.cut) / 2, u = 1 - 2 * a * q[2];
-  return (q[2] - a * (dot(q, q) - 1)) / sqrt(4 * a * a * (q[0] * q[0] + q[1] * q[1]) + u * u);
 }
 static void far_end(const Link *l, int *path, D *x, D *v) { // place and velocity of bead b as bead a sees it, and the doors that lead there
   for (int i = 0; i < 3; i++) x[i] = B[l->b].x[i], v[i] = B[l->b].v[i];
@@ -119,23 +116,72 @@ static Row *dry(const Row *on) {
   r->on = on, r->mu = MU * W.rub;
   return r;
 }
-static void find_walls(int i) {
+// Whether the way through the n points p, given as seen from the first one, leads through the doors of `path` backwards
+static int joins(const D (*p)[3], int n, const int *path, int np) {
+  int w[12];
+  if (way(BENT, p, n, w) != np) return 0;
+  for (int i = 0; i < np; i++) if (w[i] != (path[np - 1 - i] ^ 1)) return 0;
+  return 1;
+}
+// Whether the way to a point on rim k, given as its last point, is open. Both rims are the same ring in space, so the way may also reach
+// it through the door k. behind: a door that has to be passed first, or -1
+static int reaches(const D (*p)[3], int n, int k, int behind) {
+  int w[12];
+  const int m = way(BENT, p, n, w);
+  int i = 0;
+  if (behind >= 0 && (!m || w[i++] != behind)) return 0;
+  for (; i < m; i++) if (w[i] != k) return 0;
+  return 1;
+}
+// The walls stand in the room, so the ball is brought to its room coordinates.
+static void find_walls(int i, D T) {
   Bead *b = B + i;
-  D u[3];
+  const int nh = b->n;
+  int path[5];
+  for (int j = 0; j < nh; j++) path[j] = b->home[j];
+  D x[3], v[3], u[3];
+  for (int c = 0; c < 3; c++) x[c] = b->x[c], v[c] = b->v[c];
+  go_home(b, x, v);
+  // the part of the ball beyond a door
+  for (int k = 0; k < 2; k++) {
+    D y[3], q[3];
+    sub(x, now.g[k].c, q);
+    if (dot(q, q) > (1 + b->r) * (1 + b->r)) continue;
+    thru(k, x, y);
+    for (int c = 0; c < 3; c++) {
+      const D depth = into_wall(y, c, b->r, u);
+      if (depth <= 0 || depth >= b->r) continue;
+      D p[2][3] = {{x[0], x[1], x[2]}, {y[0], y[1], y[2]}};
+      axpy(p[1], depth - b->r, u), thru(k ^ 1, p[1], p[1]);
+      int w[12];
+      if (way(FLAT, p, 2, w) != 1 || w[0] != k) continue; // the point of contact is on this side
+      path[nh] = k, touch(i, path, nh + 1, u, depth, b->part ? 0.05 : 0.6);
+    }
+  }
   int inside = 1;
-  for (int c = 0; c < 3; c++) if (into_wall(b->x, c, b->r, u) > 0) inside = 0;
+  for (int c = 0; c < 3; c++) if (into_wall(x, c, b->r, u) > 0) inside = 0;
   if (inside) b->in = 1; // walls act on a bead from the moment it is in the room
-  if (!b->in) return;
-  for (int c = 0; c < 3; c++) {
-    const D depth = into_wall(b->x, c, b->r, u);
+  if (b->in) for (int c = 0; c < 3; c++) {
+    const D depth = into_wall(x, c, b->r, u);
     if (depth <= 0) continue;
     const int below = c == 2 && u[c] > 0; // the floor returns less than the other walls
-    Row *r = touch(i, 0, 0, u, depth, below && W.wall < 0.95 ? 0.733 * W.wall : W.wall);
+    Row *r = touch(i, path, nh, u, depth, below && W.wall < 0.95 ? 0.733 * W.wall : W.wall);
     r->least = 0.35, r->loud = 0.5;
     if (!b->part) continue;
     D t[2][3];
-    along(u, b->v, t);
-    for (int j = 0; j < 2; j++) on_bead(dry(r), i, 0, 0, t[j], 1);
+    along(u, v, t);
+    for (int j = 0; j < 2; j++) on_bead(dry(r), i, path, nh, t[j], 1);
+  }
+  // a ball rolling on a wall towards which gravity pulls gets slower
+  if (!b->part) for (int c = 0; c < 3; c++) {
+    const D s = W.G[c] > 0 ? 1 : W.G[c] < 0 ? -1 : 0;
+    if (!s || x[c] * s < W.room[c] - b->r - 0.004) continue;
+    D t[3] = {v[0], v[1], v[2]};
+    t[c] = 0;
+    const D speed = sqrt(dot(t, t)), most = b->m * T * W.rub * (0.9 * speed + 0.45);
+    if (speed < 1e-9) continue;
+    for (int j = 0; j < 3; j++) t[j] /= speed;
+    on_bead(row(RUB, -most, most, 0), i, path, nh, t, 1);
   }
 }
 static void find_beads(D T) {
@@ -143,126 +189,127 @@ static void find_beads(D T) {
     const Bead *b = B + i;
     if (b->pin == 1) continue;
     const D back = b->part ? 0.05 : 0.6;
-    D u[3], p[3], depth;
-    for (int k = 0; k < 2; k++) if (near_rim(k, b->x, b->r, u, &depth, p)) on_mouth(touch(i, 0, 0, u, depth, back), k, p, u);
-    // the part of the ball beyond a door
     for (int k = 0; k < 2; k++) {
-      D x[3], q[3];
-      rel(now.g + k, b->x, q);
-      const D here = side(q);
-      if (dot(q, q) > 1 || fabs(here) > b->r) continue;
+      D p[2][3] = {{b->x[0], b->x[1], b->x[2]}}, u[3], x[3], at[3], depth;
+      if (near_rim(k, b->x, b->r, u, &depth, p[1]) && reaches(p, 2, k, -1)) on_mouth(touch(i, 0, 0, u, depth, back), k, p[1], u);
+      // the part of the ball beyond the door k, at the rim of the same mouth
       thru(k, b->x, x);
-      for (int c = 0; c < 4; c++) { // three walls and the rim
-        depth = c < 3 ? into_wall(x, c, b->r, u) : 0;
-        if (c < 3 ? depth <= 0 || depth >= b->r : !near_rim(k, x, b->r, u, &depth, p)) continue;
-        D t[3] = {x[0], x[1], x[2]};
-        axpy(t, depth - b->r, u), rel(now.g + (k ^ 1), t, q);
-        if (side(q) * here >= 0) continue; // the point of contact is on this side
-        Row *r = touch(i, &k, 1, u, depth, back);
-        if (c == 3) on_mouth(r, k, p, u);
-      }
+      if (!near_rim(k, x, b->r, u, &depth, at)) continue;
+      thru(k ^ 1, at, p[1]);
+      if (reaches(p, 2, k, k)) on_mouth(touch(i, &k, 1, u, depth, back), k, at, u);
     }
-    find_walls(i);
-    // a ball rolling on a wall towards which gravity pulls gets slower
-    if (!b->part) for (int c = 0; c < 3; c++) {
-      const D s = W.G[c] > 0 ? 1 : W.G[c] < 0 ? -1 : 0;
-      if (!s || b->x[c] * s < W.room[c] - b->r - 0.004) continue;
-      D v[3] = {b->v[0], b->v[1], b->v[2]};
-      v[c] = 0;
-      const D speed = sqrt(dot(v, v)), most = b->m * T * W.rub * (0.9 * speed + 0.45);
-      if (speed < 1e-9) continue;
-      for (int j = 0; j < 3; j++) v[j] /= speed;
-      on_bead(row(RUB, -most, most, 0), i, 0, 0, v, 1);
-    }
+    find_walls(i, T);
   }
 }
-static D phase(int k, const D *x) { return follow(now.g + k, x, W.cut) - W.cut; } // angle around the rim, from the door
 static void find_pairs(void) {
-  static D im[2][MAXB][3], ph[2][MAXB]; // images of the beads near a mouth, and their angles from its door
-  static int close[2][MAXB];
-  for (int i = 0; i < nb; i++) for (int k = 0; k < 2; k++) {
-    D q[3];
-    rel(now.g + k, B[i].x, q);
-    close[k][i] = dot(q, q) <= 1.2;
-    if (close[k][i]) thru(k, B[i].x, im[k][i]), ph[k][i] = phase(k, B[i].x);
-  }
-  for (int i = 0; i < nb; i++) for (int j = 0; j < nb; j++) {
+  static D im[2][MAXB][3]; // the beads as seen through each door
+  for (int i = 0; i < nb; i++) for (int k = 0; k < 2; k++) thru(k, B[i].x, im[k][i]);
+  for (int i = 0; i < nb; i++) for (int j = i + 1; j < nb; j++) {
     const Bead *a = B + i, *b = B + j;
     const D R = a->r + b->r;
-    if (i == j || a->pin == 2 || b->pin == 2 || (a->part && a->part == b->part) || (a->pin && b->pin)) continue;
-    for (int k = i < j ? -1 : 0; k < 2; k++) { // bead j itself, or its image through door k
-      if (k >= 0 && !close[k][j]) continue;
+    if (a->pin == 2 || b->pin == 2 || (a->part && a->part == b->part) || (a->pin && b->pin)) continue;
+    for (int k = -1; k < 2; k++) { // bead j itself, or its image through door k
+      const D *y = k < 0 ? b->x : im[k][j];
       D u[3];
-      sub(a->x, k < 0 ? b->x : im[k][j], u);
+      sub(a->x, y, u);
       const D d2 = dot(u, u), d = d2 < R * R ? sqrt(d2) : R;
       if (d >= R || d < 1e-9) continue;
-      if (k >= 0 && fabs(phase(k ^ 1, a->x) - ph[k][j]) < PI) continue; // on two sides of the door
+      const D p[2][3] = {{a->x[0], a->x[1], a->x[2]}, {y[0], y[1], y[2]}};
+      if (!joins(p, 2, &k, k >= 0)) continue;
       for (int c = 0; c < 3; c++) u[c] /= d;
       Row *r = touch(i, 0, 0, u, R - d, W.bounce);
       on_bead(r, j, &k, k >= 0, u, -1), r->loud = 0;
     }
   }
 }
-// Rods of bodies against rims, balls and the rods of other bodies. A ball counts as a rod without length. Rods that lead through a door
-// are only tested against the rims.
+// Rods of bodies against rims, balls and the rods of other bodies. A ball counts as a rod without length. A rod is given as seen from its
+// bead a: x is the place of a, e leads to bead b, far lists the doors that bead b goes through to be seen from there.
+typedef struct { int a, b, far[6], nf; D x[3], e[3], v[2][3], r, reach; } Rod;
+static Rod seen_through(const Rod *q, int k) { // the rod as seen through door k
+  Rod o = *q;
+  D y[3];
+  for (int c = 0; c < 3; c++) y[c] = o.x[c] + o.e[c];
+  pass(k, y, o.v[1]), pass(k, o.x, o.v[0]), sub(y, o.x, o.e);
+  o.far[o.nf++] = k;
+  return o;
+}
 static void find_rods(void) {
-  typedef struct { int a, b; D c[3], r, reach; } Rod;
   static Rod rods[MAXL + MAXB];
   int m = 0;
   for (int l = 0; l < nl; l++) {
     const Link *k = Lk + l;
     if (!k->show || B[k->a].pin == 2) continue;
-    int path[6];
-    D x[3], v[3];
-    far_end(k, path, x, v);
+    Rod *o = rods + m++;
+    D x[3];
+    o->a = k->a, o->b = k->b, o->nf = k->nw, o->r = k->r, o->reach = k->len / 2 + k->r;
+    far_end(k, o->far, x, o->v[1]);
+    for (int i = 0; i < 3; i++) o->x[i] = B[k->a].x[i], o->e[i] = x[i] - o->x[i], o->v[0][i] = B[k->a].v[i];
     for (int e = 0; e < 3; e++) for (int q = 0; q < 2; q++) { // three points of the rod
       const D s = 0.3 + 0.2 * e;
-      D y[3], u[3], p[3], depth;
-      for (int i = 0; i < 3; i++) y[i] = (1 - s) * B[k->a].x[i] + s * x[i];
-      if (!near_rim(q, y, k->r, u, &depth, p)) continue;
+      D p[3][3], y[3], at[3], u[3], depth;
+      for (int i = 0; i < 3; i++) p[0][i] = o->x[i], p[1][i] = o->x[i] + s * o->e[i];
+      if (near_rim(q, p[1], o->r, u, &depth, p[2]) && reaches(p, 3, q, -1)) {
+        Row *r = row(HIT, 0, BIG, depth);
+        on_bead(r, o->a, 0, 0, u, 1 - s), on_bead(r, o->b, o->far, o->nf, u, s), on_mouth(r, q, p[2], u);
+      }
+      thru(q, p[1], y); // the point beyond the door q, at the rim of the same mouth
+      if (!near_rim(q, y, o->r, u, &depth, at)) continue;
+      thru(q ^ 1, at, p[2]);
+      if (!reaches(p, 3, q, q)) continue;
       Row *r = row(HIT, 0, BIG, depth);
-      on_bead(r, k->a, 0, 0, u, 1 - s), on_bead(r, k->b, path, k->nw, u, s), on_mouth(r, q, p, u);
+      const Rod g = seen_through(o, q);
+      on_bead(r, o->a, &q, 1, u, 1 - s), on_bead(r, o->b, g.far, g.nf, u, s), on_mouth(r, q, at, u);
     }
-    if (k->nw) continue;
-    Rod *o = rods + m++;
-    o->a = k->a, o->b = k->b, o->r = k->r, o->reach = k->len / 2 + k->r;
-    for (int i = 0; i < 3; i++) o->c[i] = (B[k->a].x[i] + B[k->b].x[i]) / 2;
   }
   const int nrods = m;
   for (int i = 0; i < nb; i++) {
     if (B[i].wire >= 0 || B[i].pin == 2) continue;
     Rod *o = rods + m++;
-    o->a = o->b = i, o->r = o->reach = B[i].r;
-    for (int c = 0; c < 3; c++) o->c[c] = B[i].x[c];
+    *o = (Rod){.a = i, .b = i, .r = B[i].r, .reach = B[i].r};
+    for (int c = 0; c < 3; c++) o->x[c] = B[i].x[c], o->v[0][c] = o->v[1][c] = B[i].v[c];
   }
 #define LIM(v) fmin(1, fmax(0, v))
-  for (int i = 0; i < nrods; i++) for (int j = i + 1; j < m; j++) {
-    const Rod *p = rods + i, *q = rods + j;
-    if (B[p->a].part == B[q->a].part) continue;
-    const D far = p->reach + q->reach, *pa = B[p->a].x, *qa = B[q->a].x;
-    D v[3], e[3], f[3], w[3];
-    sub(p->c, q->c, v);
-    if (dot(v, v) > far * far) continue;
-    sub(B[p->b].x, pa, e), sub(B[q->b].x, qa, f), sub(pa, qa, w);
-    // closest points pa + s e and qa + t f
-    const D ee = dot(e, e), ef = dot(e, f), ff = dot(f, f), ew = dot(e, w), fw = dot(f, w), n = ee * ff - ef * ef;
-    D s = n > 1e-9 ? LIM((ef * fw - ff * ew) / n) : 0.5;
-    const D t = ff > 1e-9 ? LIM((ef * s + fw) / ff) : 0;
-    s = LIM((ef * t - ew) / ee);
-    for (int a = 0; a < 3; a++) v[a] = w[a] + s * e[a] - t * f[a];
-    const D d = sqrt(dot(v, v));
-    if (d > p->r + q->r || d < 1e-9) continue;
-    for (int a = 0; a < 3; a++) v[a] /= d;
-    Row *r = row(HIT, 0, BIG, p->r + q->r - d);
-    r->back = 0.5 * W.bounce, r->least = 0.35;
-    const int end[4] = {p->a, p->b, q->a, q->b};
-    const D share[4] = {1 - s, s, t - 1, -t};
-    D slide[3] = {0, 0, 0}, dir[2][3];
-    for (int k = 0; k < 4; k++) on_bead(r, end[k], 0, 0, v, share[k]), axpy(slide, share[k], B[end[k]].v);
-    along(v, slide, dir);
-    for (int j = 0; j < 2; j++) {
-      Row *o = dry(r);
-      for (int k = 0; k < 4; k++) on_bead(o, end[k], 0, 0, dir[j], share[k]);
+  for (int j = 1; j < m; j++) for (int k = -1; k < 2; k++) { // rod j itself, or its image through door k
+    const Rod *q = rods + j;
+    Rod image;
+    if (k >= 0) {
+      D c[3] = {q->x[0], q->x[1], q->x[2]};
+      axpy(c, 0.5, q->e), sub(c, now.g[k].c, c);
+      const D near = 1.6 + q->reach; // no rod of another body beyond the door can touch it farther out
+      if (dot(c, c) > near * near) continue;
+      image = seen_through(q, k), q = &image;
+    }
+    for (int i = 0; i < j && i < nrods; i++) {
+      const Rod *p = rods + i;
+      if (B[p->a].part == B[q->a].part) continue;
+      const D far = p->reach + q->reach, *e = p->e, *f = q->e;
+      D v[3], w[3];
+      sub(p->x, q->x, w);
+      for (int a = 0; a < 3; a++) v[a] = w[a] + (e[a] - f[a]) / 2;
+      if (dot(v, v) > far * far) continue;
+      // closest points p->x + s e and q->x + t f
+      const D ee = dot(e, e), ef = dot(e, f), ff = dot(f, f), ew = dot(e, w), fw = dot(f, w), n = ee * ff - ef * ef;
+      D s = n > 1e-9 ? LIM((ef * fw - ff * ew) / n) : 0.5;
+      const D t = ff > 1e-9 ? LIM((ef * s + fw) / ff) : 0;
+      s = LIM((ef * t - ew) / ee);
+      for (int a = 0; a < 3; a++) v[a] = w[a] + s * e[a] - t * f[a];
+      const D d = sqrt(dot(v, v));
+      if (d > p->r + q->r || d < 1e-9) continue;
+      D c[4][3];
+      for (int a = 0; a < 3; a++) c[0][a] = p->x[a], c[1][a] = c[0][a] + s * e[a], c[2][a] = c[1][a] - v[a], c[3][a] = q->x[a];
+      if (!joins(c, 4, &k, k >= 0)) continue;
+      for (int a = 0; a < 3; a++) v[a] /= d;
+      Row *r = row(HIT, 0, BIG, p->r + q->r - d);
+      r->back = 0.5 * W.bounce, r->least = 0.35;
+      D slide[3] = {0, 0, 0}, dir[2][3];
+      axpy(slide, 1 - s, p->v[0]), axpy(slide, s, p->v[1]), axpy(slide, t - 1, q->v[0]), axpy(slide, -t, q->v[1]);
+      along(v, slide, dir);
+      for (int o = 0; o < 3; o++) {
+        const D *g = o ? dir[o - 1] : v;
+        Row *z = o ? dry(r) : r;
+        on_bead(z, p->a, 0, 0, g, 1 - s), on_bead(z, p->b, p->far, p->nf, g, s);
+        on_bead(z, q->a, &k, k >= 0, g, t - 1), on_bead(z, q->b, q->far, q->nf, g, -t);
+      }
     }
   }
 }
@@ -274,7 +321,7 @@ static void aim(void) {
     D v = r->speed;
     for (int e = 0; e < r->nb; e++) {
       const Bead *b = B + r->b[e];
-      for (int c = 0; c < 3; c++) r->dv[e][c] = b->im[c] * r->v[e][c];
+      yield(b, r->v[e], r->dv[e]);
       r->m += dot(r->v[e], r->dv[e]), v += dot(r->v[e], b->v);
     }
     r->goal = (r->kind == HIT && v < -r->least ? -r->back * v : -r->in) - v;

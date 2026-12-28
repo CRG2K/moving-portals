@@ -12,9 +12,13 @@
 enum { MAXB = 420, MAXL = 2600, MAXR = 5200 };
 static const D BIG = 1e30;
 
-// A bead is a ball or one point of a body. im: inverse mass along each axis of the room, 0 for a pinned bead and across a wire.
-// ang: angles around both rims, followed along the path of the bead; pin: 1 pinned, 2 vanishing; part: number of its body.
-typedef struct { D x[3], v[3], f[3], im[3], ang[2], m, r; int pin, in, wire, part; } Bead;
+// The surface on which a door lies is a free choice, as only the rims are real. Two surfaces are in use. Beads are given in the coordinates
+// of the present doors, which lie at the angle W.cut and can bulge. Everything fixed in the room is given in room coordinates, which belong
+// to the flattest doors, at the angle of the tables. The two differ only for places between both surfaces.
+// A bead is a ball or one point of a body. ang: angles around both rims, followed along the path of the bead; pin: 1 held at the place
+// `at` in the room, 2 vanishing; wire: axis of the room along which it slides, or -1; part: number of its body.
+// home: the n doors that lead from its place to its room coordinates; side: its angles there.
+typedef struct { D x[3], v[3], f[3], ang[2], at[3], side[2], m, r; int pin, in, wire, part, n, home[4]; } Bead;
 // A link leads from bead a to bead b through the doors w[0], w[1], ...
 typedef struct { int a, b, slack, show, nw, w[6]; D len, r; } Link;
 typedef struct { Pose g[2]; D V[2][3], O[2][3]; } Mouths; // places, velocities and angular velocities
@@ -39,6 +43,79 @@ static void pass(int k, D *x, D *v) { // into mouth k and out of the other one, 
   carried(k, x, u), sub(v, u, v);
   thru(k, x, x), turn_thru(k, v, v);
   carried(k ^ 1, x, u), axpy(v, 1, u);
+}
+enum { BENT, FLAT }; // the present doors, and the flattest ones
+static D SC[2][2];  // sine and cosine of their angles
+static D flat;      // angle of the flattest doors
+// The first place where the way from x along v goes through the door k, as a share of its length, or 2. y: only places beyond t0 count.
+// In the axes of the mouth the door is the part of the surface  s (|p|^2 - 1) = 2 c z  where 2 s z + c (|p|^2 - 1) < 0.
+static D cap(int k, int set, const D *x, const D *v, D t0) {
+  const D s = SC[set][0], c = SC[set][1];
+  D y[3], e[3];
+  rel(now.g + k, x, y), tv(now.g[k].Q, v, e);
+  const D a = s * dot(e, e), b = s * dot(y, e) - c * e[2], f = s * (dot(y, y) - 1) - 2 * c * y[2], d = b * b - a * f;
+  if (d < 0) return 2;
+  const D h = b < 0 ? -b + sqrt(d) : -b - sqrt(d), t[2] = {fabs(a) > 1e-14 ? h / a : 2, fabs(h) > 1e-14 ? f / h : 2};
+  D first = 2;
+  for (int i = 0; i < 2; i++) {
+    if (!(t[i] > t0 && t[i] < first && t[i] < 1)) continue;
+    D p[3] = {y[0], y[1], y[2]};
+    axpy(p, t[i], e);
+    if (2 * s * p[2] + c * (dot(p, p) - 1) < 0) first = t[i];
+  }
+  return first;
+}
+// Walks through the n points p, which are given as seen from the first one, and lists the doors on the way, without those passed
+// forth and back again.
+static int way(int set, const D (*p)[3], int n, int *w) {
+  D x[3] = {p[0][0], p[0][1], p[0][2]};
+  int all[12], na = 0, nw = 0;
+  for (int i = 1; i < n; i++) {
+    D v[3];
+    sub(p[i], p[i - 1], v);
+    for (int j = 0; j < na; j++) turn_thru(all[j], v, v);
+    for (int first = 1; na < 12; first = 0) {
+      const D l = sqrt(dot(v, v)), t0 = first ? 0 : 1e-10 / fmax(l, 1e-10), a = cap(0, set, x, v, t0), b = cap(1, set, x, v, t0), t = fmin(a, b);
+      if (t > 1) break;
+      const int k = b < a;
+      axpy(x, t, v), thru(k, x, x), turn_thru(k, v, v);
+      for (int c = 0; c < 3; c++) v[c] *= 1 - t;
+      all[na++] = k;
+    }
+    axpy(x, 1, v);
+  }
+  for (int i = 0; i < na; i++) if (nw && w[nw - 1] == (all[i] ^ 1)) nw--; else w[nw++] = all[i];
+  return nw;
+}
+// The point x has the angles ang around the rims. Lists the doors that it goes through when the doors turn from there to the angle `to`:
+// they sweep over it in the order of the angles. Changes x and ang to the values behind these doors.
+static int sweep(D *x, D *ang, D to, int *w) {
+  int n = 0;
+  while (n < 4) {
+    const int k = fabs(ang[1] - to) > fabs(ang[0] - to);
+    const D at = ang[k], turn = at > to ? -2 * PI : 2 * PI, low = fmin(at, at + turn);
+    if (fabs(at - to) <= PI) break;
+    D y[3];
+    thru(k, x, x), w[n++] = k;
+    rel(now.g + k, x, y), ang[k ^ 1] = at + turn;
+    ang[k] = angle(y), ang[k] += 2 * PI * ceil((low - ang[k]) / (2 * PI));
+  }
+  return n;
+}
+static void find_home(Bead *b) {
+  D x[3] = {b->x[0], b->x[1], b->x[2]};
+  b->side[0] = b->ang[0], b->side[1] = b->ang[1], b->n = sweep(x, b->side, flat, b->home);
+}
+static void go_home(const Bead *b, D *x, D *v) { for (int j = 0; j < b->n; j++) pass(b->home[j], x, v); }
+static void go_back(const Bead *b, D *x, D *v) { for (int j = b->n - 1; j >= 0; j--) pass(b->home[j] ^ 1, x, v); }
+static D light(const Bead *b) { return b->pin == 1 ? 0 : 1 / b->m; } // inverse mass
+static void yield(const Bead *b, const D *f, D *o) { // change of the velocity by the impulse f. A bead on a wire yields only along the wire
+  const D m = light(b);
+  if (b->wire < 0) { for (int i = 0; i < 3; i++) o[i] = m * f[i]; return; }
+  D n[3] = {b->wire == 0, b->wire == 1, b->wire == 2};
+  for (int j = b->n - 1; j >= 0; j--) turn_thru(b->home[j] ^ 1, n, n);
+  const D a = m * dot(n, f);
+  for (int i = 0; i < 3; i++) o[i] = a * n[i];
 }
 #include "contact.c"
 
@@ -65,26 +142,41 @@ static void motion(const Mouths *m, Motion *o) {
   split(m->V, o->U, o->V);
   for (int i = 0; i < 3; i++) o->C[i] = (m->g[0].c[i] + m->g[1].c[i]) / 2, o->O[0][i] = m->O[0][i], o->O[1][i] = m->O[1][i];
 }
+// A and phi of the flow f at the point y, given in the coordinates of the bead b. The solver has joined both sides at the flattest doors.
+// Its sums are most exact on the side to which they belong, so a point between the doors is brought there. The two sides of a door see
+// the same velocity v + A relative to it: that gives A here.
+static void flow_via(const Flow *f, const D *y, const Bead *b, D *A, D *phi) {
+  const Pose *g = f->S->g;
+  D x[3] = {y[0], y[1], y[2]}, u[4][3], q[3], c[3], d[3];
+  for (int j = 0; j < b->n; j++) { // u: the velocity of the other mouth less that of this one, at the point
+    const int k = b->home[j], o = k ^ 1;
+    rel(g + k, x, q), cross(f->o[o], q, c), cross(f->o[k], q, d);
+    for (int i = 0; i < 3; i++) u[j][i] = f->v[o][i] + c[i] - f->v[k][i] - d[i];
+    lab(g + o, q, x);
+  }
+  flow_at(f, x, b->side, A, phi);
+  for (int j = b->n - 1; j >= 0; j--) tv(g[b->home[j] ^ 1].Q, A, q), axpy(q, 1, u[j]), mv(g[b->home[j]].Q, q, A);
+}
 // The fields at the start, in the middle and at the end of a step (e = 0, 1, 2). The middle is the mean of the fields for the places at the
 // start, f[0][1], and at the end, f[1][0], both with the mean motion. The fields of mouths at rest are the same at all times.
 typedef struct { Flow f[2][2]; int rest; } Span;
-static void span_at(const Span *s, int e, const D *y, const D *ang, D *A, D *phi) {
+static void span_at(const Span *s, int e, const D *y, const Bead *b, D *A, D *phi) {
   if (s->rest) e = 0;
-  flow_at(e < 2 ? &s->f[0][e] : &s->f[1][1], y, ang, A, phi);
+  flow_via(e < 2 ? &s->f[0][e] : &s->f[1][1], y, b, A, phi);
   if (e != 1) return;
   D a[3], f;
-  flow_at(&s->f[1][0], y, ang, a, &f);
+  flow_via(&s->f[1][0], y, b, a, &f);
   for (int i = 0; i < 3; i++) A[i] = (A[i] + a[i]) / 2;
   *phi = (*phi + f) / 2;
 }
-static void push(const Span *s, int e, const D *y, const D *ang, const D *p, D *v, D *dp) { // velocity, and change of the momentum
+static void push(const Span *s, int e, const D *y, const Bead *b, const D *p, D *v, D *dp) { // velocity, and change of the momentum
   D A[3], phi;
-  span_at(s, e, y, ang, A, &phi), sub(p, A, v);
+  span_at(s, e, y, b, A, &phi), sub(p, A, v);
   for (int i = 0; i < 3; i++) {
     D x[3] = {y[0], y[1], y[2]}, L[2];
     for (int q = 0; q < 2; q++) {
       x[i] = y[i] + (q ? -2e-4 : 2e-4);
-      span_at(s, e, x, ang, A, &phi);
+      span_at(s, e, x, b, A, &phi);
       L[q] = dot(v, A) + dot(A, A) / 2 - phi;
     }
     dp[i] = (L[0] - L[1]) / 4e-4;
@@ -97,15 +189,15 @@ static void fly(const Span *s, const Motion *a, const Motion *b, D T, Bead *q) {
   const int body = q->part && q->wire < 0, stages = body ? 2 : 4;
   D y[3], p[3], A[3], phi, k[4][3], l[4][3];
   sub(q->x, a->C, y), sub(q->v, a->U, p);
-  span_at(s, 0, y, q->ang, A, &phi), axpy(p, 1, A);
+  span_at(s, 0, y, q, A, &phi), axpy(p, 1, A);
   for (int j = 0; j < stages; j++) {
     D u[3] = {y[0], y[1], y[2]}, v[3] = {p[0], p[1], p[2]};
     if (j) axpy(u, at[j] * T / 2, k[j - 1]), axpy(v, at[j] * T / 2, l[j - 1]);
-    push(s, at[j], u, q->ang, v, k[j], l[j]);
+    push(s, at[j], u, q, v, k[j], l[j]);
   }
   for (int j = 0; j < stages; j++) axpy(y, T * weight[body][j], k[j]), axpy(p, T * weight[body][j], l[j]);
-  span_at(s, 2, y, q->ang, A, &phi);
-  for (int c = 0; c < 3; c++) if (q->im[c]) q->x[c] = y[c] + b->C[c], q->v[c] = p[c] - A[c] + b->U[c] + T * q->f[c] * q->im[c];
+  span_at(s, 2, y, q, A, &phi);
+  for (int c = 0; c < 3; c++) q->x[c] = y[c] + b->C[c], q->v[c] = p[c] - A[c] + b->U[c] + T * q->f[c] / q->m;
 }
 static int resting(void) {
   D s = 0;
@@ -136,6 +228,28 @@ static int fly_all(D T) { // returns 1 if the mouths are at rest
   for (int i = 0; i < nb; i++) if (B[i].pin != 1) fly(&s, &a, &b, T, B + i);
   return s.rest;
 }
+// Gravity as in the games: the same everywhere in the room
+static void fly_games(D T) {
+  for (int i = 0; i < nb; i++) {
+    Bead *b = B + i;
+    if (b->pin == 1) continue;
+    D f[3] = {b->f[0], b->f[1], b->f[2]};
+    now = start, go_home(b, b->x, b->v);
+    for (int j = 0; j < b->n; j++) turn_thru(b->home[j], f, f);
+    for (int c = 0; c < 3; c++) {
+      const D a = W.G[c] + f[c] / b->m;
+      b->x[c] += T * b->v[c] + T * T / 2 * a, b->v[c] += T * a;
+    }
+    now = end, go_back(b, b->x, b->v);
+  }
+}
+// Puts a bead that has flown back on its wire. at: its place in the room at the start of the step
+static void on_wire(Bead *b) {
+  if (b->wire < 0 || b->pin == 1) return;
+  go_home(b, b->x, b->v);
+  for (int c = 0; c < 3; c++) if (c != b->wire) b->x[c] = b->at[c], b->v[c] = 0;
+  go_back(b, b->x, b->v);
+}
 
 // ---- passages --------------------------------------------------------------------------------------------------------------
 static void tidy(Link *l) { // a door passed forth and back again does not count
@@ -158,17 +272,34 @@ static void note(int b, int k) { // bead b has passed into mouth k
     if (l->a == b || l->b == b) tidy(l);
   }
 }
+// Puts a held bead at its place in the room. A door passing over it changes only its coordinates.
+static void hold(int i) {
+  Bead *b = B + i;
+  const Bead old = *b;
+  int w[4], same = 1;
+  D x[3];
+  for (int c = 0; c < 3; c++) b->x[c] = x[c] = b->at[c], b->v[c] = 0;
+  for (int k = 0; k < 2; k++) b->ang[k] = follow(now.g + k, x, flat);
+  const int n = sweep(x, b->ang, W.cut, w);
+  for (int j = 0; j < n; j++) pass(w[j], b->x, b->v), same &= old.n == n && w[j] == (old.home[n - 1 - j] ^ 1);
+  find_home(b);
+  if (n == old.n && same) return;
+  for (int j = 0; j < old.n; j++) note(i, old.home[j]);
+  for (int j = 0; j < n; j++) note(i, w[j]);
+}
 static void doors(void) {
   for (int i = 0; i < nb; i++) {
     Bead *b = B + i;
-    if (b->pin == 1) continue;
-    for (int k = 0; k < 2; k++) b->ang[k] = follow(now.g + k, b->x, b->ang[k]);
-    for (int t = 0; t < 3; t++) {
-      const int k = fabs(b->ang[0] - W.cut) > PI ? 0 : fabs(b->ang[1] - W.cut) > PI ? 1 : -1;
-      if (k < 0) break;
-      pass(k, b->x, b->v), note(i, k);
-      for (int q = 0; q < 2; q++) b->ang[q] = follow(now.g + q, b->x, W.cut);
+    if (b->pin == 1) {
+      hold(i);
+      continue;
     }
+    for (int k = 0; k < 2; k++) b->ang[k] = follow(now.g + k, b->x, b->ang[k]);
+    D x[3] = {b->x[0], b->x[1], b->x[2]};
+    int w[4];
+    const int n = sweep(x, b->ang, W.cut, w);
+    for (int j = 0; j < n; j++) pass(w[j], b->x, b->v), note(i, w[j]);
+    find_home(b);
   }
 }
 
@@ -186,7 +317,8 @@ static void remember(D T, int rest) {
 }
 static D PT[9 * 4096]; // in: points; out: acceleration of a ball at rest, velocity of space, rotation of space
 EXPORT(points) D *points(void) { return PT; }
-EXPORT(field_at) void field_at(int m) {
+// cut: angle of the doors to whose coordinates the points belong. A ball at rest is at rest in these coordinates.
+EXPORT(field_at) void field_at(int m, D cut) {
   static Flow f, was, change, room; // for the present motion, for the same motion at the start of the step, for the acceleration, seen from the room
   static const D none[3];
   const Cfg *S = place(CF[0], &now);
@@ -197,22 +329,25 @@ EXPORT(field_at) void field_at(int m) {
   flow_build(S, o.V, o.O, G, &f), flow_build(S, a, acc.O, none, &change), flow_build(S, now.V, now.O, none, &room);
   if (!acc.rest) flow_build(CF[1], o.V, o.O, none, &was);
   for (int q = 0; q < m; q++) {
-    D *p = PT + 9 * q, y[3], ang[2], A[3], Ar[3], At[3], Aw[3], dA[3][3], phi;
+    Bead b;
+    D *p = PT + 9 * q, y[3], A[3], Ar[3], At[3], Aw[3], dA[3][3], phi;
     sub(p, o.C, y);
-    for (int k = 0; k < 2; k++) ang[k] = follow(S->g + k, y, W.cut);
-    flow_at(&f, y, ang, A, &phi), flow_at(&room, y, ang, Ar, &phi), flow_at(&change, y, ang, At, &phi);
+    for (int c = 0; c < 3; c++) b.x[c] = p[c];
+    for (int k = 0; k < 2; k++) b.ang[k] = follow(now.g + k, p, cut);
+    find_home(&b);
+    flow_via(&f, y, &b, A, &phi), flow_via(&room, y, &b, Ar, &phi), flow_via(&change, y, &b, At, &phi);
     if (!acc.rest) { // the fields also change because the mouths move
-      flow_at(&was, y, ang, Aw, &phi);
+      flow_via(&was, y, &b, Aw, &phi);
       for (int i = 0; i < 3; i++) At[i] += (A[i] - Aw[i]) / acc.T;
     }
     for (int i = 0; i < 3; i++) {
-      D L[2], b[2][3], x[3] = {y[0], y[1], y[2]};
+      D L[2], h[2][3], x[3] = {y[0], y[1], y[2]};
       for (int s = 0; s < 2; s++) {
         x[i] = y[i] + (s ? -e : e);
-        flow_at(&f, x, ang, b[s], &phi);
-        L[s] = dot(b[s], b[s]) / 2 - dot(o.U, b[s]) - phi; // a ball at rest in the room has the velocity -U in the frame of the midpoint
+        flow_via(&f, x, &b, h[s], &phi);
+        L[s] = dot(h[s], h[s]) / 2 - dot(o.U, h[s]) - phi; // a ball at rest in the room has the velocity -U in the frame of the midpoint
       }
-      for (int j = 0; j < 3; j++) dA[i][j] = (b[0][j] - b[1][j]) / (2 * e);
+      for (int j = 0; j < 3; j++) dA[i][j] = (h[0][j] - h[1][j]) / (2 * e);
       p[i] = (L[0] - L[1]) / (2 * e);
     }
     for (int j = 0; j < 3; j++) p[j] += ac[j] - At[j] + o.U[0] * dA[0][j] + o.U[1] * dA[1][j] + o.U[2] * dA[2][j], p[3 + j] = Ar[j];
@@ -239,6 +374,7 @@ static void read_mouth(const D *p, Mouths *m, int k) {
 static void read_state(void) {
   const D *P = PARAMS;
   nb = (int)P[1], nl = (int)P[2], door = (int)P[3], nev = nhit = 0;
+  flat = DOORS[door].cut, SC[FLAT][0] = sin(flat), SC[FLAT][1] = cos(flat), SC[BENT][0] = sin(P[4]), SC[BENT][1] = cos(P[4]);
   W.cut = P[4], W.game = P[5] != 0, W.rim = P[12], W.wall = P[13], W.rub = P[14], W.bounce = P[15];
   for (int i = 0; i < 3; i++) W.G[i] = P[6 + i], W.room[i] = P[9 + i];
   for (int k = 0; k < 2; k++) read_mouth(P + 16 + 36 * k, &start, k), read_mouth(P + 34 + 36 * k, &end, k);
@@ -246,11 +382,11 @@ static void read_state(void) {
     const D *p = BEADS + 16 * i;
     Bead *b = B + i;
     b->m = p[6], b->r = p[7], b->pin = (int)p[8], b->in = p[9] != 0, b->wire = (int)p[10], b->part = (int)p[11];
-    for (int k = 0; k < 3; k++) {
-      b->im[k] = b->pin == 1 || (b->wire >= 0 && b->wire != k) ? 0 : 1 / b->m;
-      b->x[k] = p[k], b->v[k] = p[3 + k], b->f[k] = p[13 + k];
-    }
+    for (int k = 0; k < 3; k++) b->x[k] = b->at[k] = p[k], b->v[k] = p[3 + k], b->f[k] = p[13 + k];
     for (int k = 0; k < 2; k++) b->ang[k] = follow(start.g + k, b->x, W.cut);
+    now = start;
+    find_home(b);
+    for (int j = 0; j < b->n; j++) thru(b->home[j], b->at, b->at);
   }
   for (int i = 0; i < nl; i++) {
     const D *p = LINKS + 12 * i;
@@ -258,6 +394,7 @@ static void read_state(void) {
     l->a = (int)p[0], l->b = (int)p[1], l->len = p[2], l->r = p[3], l->slack = p[4] != 0, l->show = p[5] != 0, l->nw = (int)p[6];
     for (int j = 0; j < l->nw && j < 5; j++) l->w[j] = (int)p[7 + j];
   }
+  for (int i = 0; i < nb; i++) if (B[i].pin == 1) hold(i);
 }
 static void write_state(void) {
   for (int i = 0; i < nb; i++) {
@@ -280,12 +417,10 @@ EXPORT(step) void step(void) {
   if (T > 0) {
     now = start, turn_links(T);
     if (!W.game) rest = fly_all(T);
-    else for (int i = 0; i < nb; i++) for (int c = 0; c < 3; c++) {
-      Bead *b = B + i;
-      const D a = W.G[c] + b->f[c] * b->im[c];
-      if (b->im[c]) b->x[c] += T * b->v[c] + T * T / 2 * a, b->v[c] += T * a;
-    }
-    now = end, doors(), collide(T), doors();
+    else fly_games(T);
+    now = end;
+    for (int i = 0; i < nb; i++) on_wire(B + i);
+    doors(), collide(T), doors();
   } else now = end;
   remember(T, rest);
   write_state();
