@@ -4,37 +4,38 @@ uniform vec3 camP, room;
 uniform mat3 camM;
 uniform vec3 mouth[2];
 uniform mat3 Q[2];
-uniform float kap;
+uniform vec2 bend; // sine and cosine of the angle of the openings
 uniform highp sampler2D things;
 uniform int nb, ng;
 #define T(i, k) texelFetch(things, ivec2(k, i), 0)
 const float RIM = .065;
 const vec3 sun = normalize(vec3(-.22, -.3, .93));
-// mouth[k] is the centre of mouth k. In the axes of the mouth the door is the
-// surface z = kap (|p|^2 - 1): a flat disc for kap = 0, otherwise a dome.
+// mouth[k] is the centre of mouth k. In the axes of the mouth the opening is a part of the sphere
+// sin (|p|^2 - 1) = 2 cos p.z through the ring: a flat disc at the angle 0, a half-sphere at PI / 2.
 vec3 own(int k, vec3 x) { return (x - mouth[k]) * Q[k]; }
-float side(int k, vec3 p) { return p.z - kap * (dot(p, p) - 1.); }
-float door(int k, vec3 o, vec3 d) {
+// The first place on the ray beyond s that lies on the surface with the angle `a` on the ring k, or -1. The other part of the
+// sphere belongs to the opposite angle.
+float surface(int k, vec3 o, vec3 d, vec2 a, float s) {
   vec3 q = own(k, o), e = d * Q[k];
-  float a = kap * dot(e, e), b = 2. * kap * dot(q, e) - e.z,
-        c = kap * (dot(q, q) - 1.) - q.z, D = b * b - 4. * a * c;
+  float b = a.x * dot(q, e) - a.y * e.z, c = a.x * (dot(q, q) - 1.) - 2. * a.y * q.z, D = b * b - a.x * c, t = -1.;
   if (D < 0.)
     return -1.;
-  float h = -.5 * (b + (b < 0. ? -1. : 1.) * sqrt(D)), t = -1.;
+  float h = -b - (b < 0. ? -1. : 1.) * sqrt(D);
   if (abs(h) > 1e-9) {
-    float s = c / h;
-    vec3 p = q + s * e;
-    if (s > 3e-6 && dot(p, p) < 1.0001)
-      t = s;
+    float f = c / h;
+    vec3 p = q + f * e;
+    if (f > s && 2. * p.z * a.x + (dot(p, p) - 1.) * a.y < 1e-4)
+      t = f;
   }
-  if (abs(a) > 1e-7) {
-    float s = h / a;
-    vec3 p = q + s * e;
-    if (s > 3e-6 && dot(p, p) < 1. && (t < 0. || s < t))
-      t = s;
+  if (abs(a.x) > 1e-7) {
+    float f = h / a.x;
+    vec3 p = q + f * e;
+    if (f > s && 2. * p.z * a.x + (dot(p, p) - 1.) * a.y < 0. && (t < 0. || f < t))
+      t = f;
   }
   return t;
 }
+float door(int k, vec3 o, vec3 d) { return surface(k, o, d, bend, 3e-6); }
 float ring(int k, vec3 o, vec3 d, out vec3 n, out float an) {
   const float r = 1.;
   vec3 q = o - mouth[k];
@@ -80,6 +81,17 @@ vec3 through(int k, vec3 x) {
   int w = k ^ 1;
   return mouth[w] + Q[w] * ((x - mouth[k]) * Q[k]);
 }
+// The walls are given in room coordinates, in which the openings have the angle `rest`, and everything else in the coordinates
+// that belong to the present openings. The two differ for places between both surfaces of a ring.
+uniform vec2 rest;
+// Whether the place x, given in coordinates that belong to the angle a, has other ones for the angle b because it lies
+// between these two surfaces of the ring k.
+bool passed(int k, vec3 x, vec2 a, vec2 b) {
+  vec3 p = own(k, x);
+  float c = atan(a.x, a.y), f = atan(2. * p.z, dot(p, p) - 1.) - c;
+  return abs(f - 6.2831853 * floor(f / 6.2831853 + .5) + c - atan(b.x, b.y)) > 3.1415927;
+}
+int between(vec3 x, vec2 a, vec2 b) { return passed(0, x, a, b) ? 0 : passed(1, x, a, b) ? 1 : -1; }
 float rod(vec3 o, vec3 d, vec3 A, vec3 B, float r, out float h1) {
   vec3 e = B - A, q = o - A;
   float ee = dot(e, e), ed = dot(e, d), eq = dot(e, q), dq = dot(d, q),

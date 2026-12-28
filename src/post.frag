@@ -12,7 +12,7 @@ void main() {
   float a = dot(texture(pic, u + vec2(-1, -1) * px).rgb, grey), b = dot(texture(pic, u + vec2(1, -1) * px).rgb, grey),
         e = dot(texture(pic, u + vec2(-1, 1) * px).rgb, grey), f = dot(texture(pic, u + px).rgb, grey), m = dot(c, grey),
         lo = min(m, min(min(a, b), min(e, f))), hi = max(m, max(max(a, b), max(e, f)));
-  O = vec4(c, 1);
+  O = vec4(c, 1.);
   if (hi - lo < max(.03, hi * .08))
     return;
   vec2 d = vec2(e + f - a - b, a + e - b - f);

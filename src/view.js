@@ -134,6 +134,14 @@ const View = (cv, W, shaders, fail) => {
     level(dt);
   };
   view.newRoom = () => (before = null);
+  // The camera in the coordinates of the present doors, for the drawing. `cam` is given in room coordinates.
+  let eye = cam;
+  const setEye = () => {
+    const w = W.into(cam.at);
+    eye = w.length
+      ? { at: W.along(w, cam.at), R: passAll(w, cam.R), U: passAll(w, cam.U), f: passAll(w, cam.f) }
+      : cam;
+  };
   // Screen. `inset` is the part of the screen covered by panels: the picture is
   // centred in the rest. `up` and `side` shift it further, to keep a chosen thing in sight.
   const size = () => [cv.clientWidth, cv.clientHeight],
@@ -218,17 +226,17 @@ const View = (cv, W, shaders, fail) => {
       return false;
     }
     const whole =
-      '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}';
+      '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
     const make = (v, d) => program(v, shaders.scene.replace('\n', '\n#define ' + d + '\n')),
       part = `#version 300 es
 layout(location = 0) in ivec4 cell;uniform vec2 res;flat out ivec2 span;
-void main(){vec2 p=min(vec2(cell.xy+ivec2(gl_VertexID&1,gl_VertexID>>1))*${CELL}.,res);span=cell.zw;gl_Position=vec4(p/res*2.-1.,0,1);}`;
+void main(){vec2 p=min(vec2(cell.xy+ivec2(gl_VertexID&1,gl_VertexID>>1))*${CELL}.,res);span=cell.zw;gl_Position=vec4(p/res*2.-1.,0.,1.);}`;
     full = make(part, 'FULL');
     plain = make(part, 'PLAIN');
     dusk = make(
       `#version 300 es
 layout(location = 0) in vec4 box;layout(location = 1) in ivec4 what;flat out ivec4 who;
-void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_VertexID>>1)),0,1);}`,
+void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_VertexID>>1)),0.,1.);}`,
       'SHADOW'
     );
     shades = gl.createVertexArray();
@@ -299,31 +307,48 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
     gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
   };
   // The straight way from a to b: where it passes through the door k, as a fraction of its length, or -1. A way beginning or
-  // ending in the door itself does not pass.
-  const pierce = (k, a, b) => {
+  // ending in the door itself does not pass. The door is a part of the sphere sin (|p|^2 - 1) = 2 cos p_z through the ring,
+  // where sin and cos belong to its angle: a flat disc at the angle 0 and a half-sphere at PI / 2.
+  const pierce = (k, a, b, angle = W.cut) => {
     const q = rel(W.mouths[k], a),
       e = add(rel(W.mouths[k], b), q, -1),
-      kp = Math.tan(W.cut) / 2,
-      A = kp * dot(e, e),
-      B = 2 * kp * dot(q, e) - e[2],
-      C = kp * (dot(q, q) - 1) - q[2],
-      D = B * B - 4 * A * C;
+      [S, C] = [Math.sin(angle), Math.cos(angle)],
+      A = S * dot(e, e),
+      B = S * dot(q, e) - C * e[2],
+      D0 = S * (dot(q, q) - 1) - 2 * C * q[2],
+      D = B * B - A * D0;
     if (D < 0) return -1;
-    const h = -0.5 * (B + (B < 0 ? -1 : 1) * Math.sqrt(D));
-    const tiny = 1e-5 / (no(e) || 1);
+    const h = -B - (B < 0 ? -1 : 1) * Math.sqrt(D),
+      tiny = 1e-5 / (no(e) || 1);
     let f = -1;
-    for (const s of [Math.abs(h) > 1e-12 ? C / h : -1, Math.abs(A) > 1e-9 ? h / A : -1]) {
+    for (const s of [Math.abs(h) > 1e-12 ? D0 / h : -1, Math.abs(A) > 1e-9 ? h / A : -1]) {
       const p = add(q, e, s);
-      if (s > tiny && s < 1 - tiny && dot(p, p) < 1 && (f < 0 || s < f)) f = s;
+      // the other part of the sphere belongs to the opposite angle
+      if (s > tiny && s < 1 - tiny && 2 * p[2] * S + (dot(p, p) - 1) * C < 0 && (f < 0 || s < f)) f = s;
     }
     return f;
   };
+  // The doors on the straight way from a to b
+  const doorsOn = (a, b) => {
+    const w = [];
+    for (let i = 0; i < 4; i++) {
+      const [f, g] = [pierce(0, a, b), pierce(1, a, b)],
+        k = g >= 0 && (f < 0 || g < f) ? 1 : 0,
+        s = k ? g : f;
+      if (s < 0) break;
+      a = W.pass(k, add(a, add(b, a, -1), s));
+      b = W.pass(k, b);
+      w.push(k);
+    }
+    return w;
+  };
+  const passAll = (w, u) => w.reduce((u, k) => W.passDir(k, u), u),
+    back = w => w.map(k => k ^ 1).reverse();
   // Tests whether anything within the distance r from the way from a to b can touch the door k.
   const touches = (k, a, b, r) => {
     const p = rel(W.mouths[k], sc(add(a, b), 0.5)),
       R = no(add(b, a, -1)) / 2 + r,
-      kp = Math.tan(W.cut) / 2,
-      top = Math.abs(kp) > 1e-6 ? (1 - Math.sqrt(1 + 4 * kp * kp)) / (2 * kp) : 0,
+      top = -Math.tan(W.cut / 2), // the middle of the door
       z = Math.max(0, Math.min(0, top) - p[2], p[2] - Math.max(0, top));
     return Math.hypot(Math.max(0, Math.hypot(p[0], p[1]) - 1), z) < R;
   };
@@ -346,9 +371,10 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
     }
     put(a, ra, b, rb, c, al, PLAIN);
   };
-  // Arrows show the acceleration of a ball at rest. In a rotating view, that of a ball rotating with the camera.
+  // Arrows show the acceleration of a ball at rest in the room, at places X in room coordinates. In a rotating view, that of a
+  // ball rotating with the camera.
   const felt = X => {
-    const Q = W.fieldsAt(X);
+    const Q = W.fieldsAt(X, W.fieldCut);
     if (!W.frame) return Q.map(q => q.g);
     const o = [0, 0, W.mouths[0].rate.orbit * W.speed];
     return Q.map((q, i) => {
@@ -436,16 +462,21 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       if (!al) return;
       // where there is no pull, a dot marks the place. With a growing pull it turns into an arrow
       const show = Math.max(0, Math.min(1, (L * lens - 3) / 7));
-      if (show < 1) stroke(p.x, 1.5 * px, p.x, 1.5 * px, [1, 0.93, 0.8], 0.42 * al * (1 - show));
+      const w = W.into(p.x),
+        x = W.along(w, p.x);
+      if (show < 1) stroke(x, 1.5 * px, x, 1.5 * px, [1, 0.93, 0.8], 0.42 * al * (1 - show));
       if (!show) return;
       const hot = Math.max(0, Math.min(1, Math.log2(m / 4.2) / 2.1)),
         c = [1, 0.93 - 0.55 * hot, 0.8 - 0.62 * hot],
-        u = sc(p.s, 1 / (m || 1)),
+        u = passAll(w, sc(p.s, 1 / (m || 1))),
         h = Math.min(0.09 * near1, L * 0.5),
         o = al * show * (0.42 + 0.45 * hot),
         size = (0.4 + 0.6 * Math.min(1, L / 0.2 / near1)) * Math.max(0.6, near1);
-      stroke(p.x, 0.65 * px, add(p.x, u, L - h), 0.65 * px, c, o);
-      stroke(add(p.x, u, L - h), 2.3 * size * px, add(p.x, u, L), 0.2 * px, c, o);
+      stroke(x, 0.65 * px, add(x, u, L - h), 0.65 * px, c, o);
+      // the head starts behind the door if the shaft goes through one
+      const v = doorsOn(x, add(x, u, L - h)),
+        [y, z] = [L - h, L].map(l => W.along(v, add(x, u, l)));
+      stroke(y, 2.3 * size * px, z, 0.2 * px, c, o);
     });
   };
   // A trail is thin smoke of the colour of the ball. The ball gives off the same amount on every centimetre of its way, less
@@ -514,8 +545,15 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       [p, q] = [rel(G, x), rel(G, y)],
       u = Math.max(0, Math.min(1, p[2] / (p[2] - q[2] || 1))),
       z = add(p, add(q, p, -1), u),
-      r = Math.hypot(z[0], z[1]);
-    return lab(G, [z[0] * Math.min(1, 0.98 / r), z[1] * Math.min(1, 0.98 / r), 0]);
+      r = Math.hypot(z[0], z[1]),
+      m = Math.min(1, 0.98 / r);
+    return lab(G, [z[0] * m, z[1] * m, height(r * m)]);
+  };
+  // Height of the door above the middle of its ring, at the distance r from the axis
+  const height = r => {
+    const [S, C] = [Math.sin(W.cut), Math.cos(W.cut)],
+      e = r * r - 1;
+    return e ? (S * e) / (C + Math.sqrt(Math.max(0, C * C - S * S * e))) : 0;
   };
   const around = (k, x, y) => {
     const G = W.mouths[k],
@@ -552,9 +590,9 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       Array.from({ length: 16 }, (_, i) => lab(G, [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8), 0]))
     );
   };
-  const SUNS = [[], [0], [1], [0, 0], [0, 1], [1, 0], [1, 1]];
   // Lists the shadows on the floor: for every thing, directly and as the sun shines on it through one or two doors, a box
-  // around its shadow. Returns how many there are.
+  // around its shadow. Returns how many there are. The floor is given in room coordinates. Where it lies between the two
+  // surfaces of a ring, the way to the sun starts at the other ring.
   const shadows = n => {
     let m = 0;
     const [X, Y, Z] = W.ROOM,
@@ -584,33 +622,44 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       if (x0 >= x1 || y0 >= y1 || m == 4096) return;
       SHADE.set([x0 / X, y0 / Y, x1 / X, y1 / Y], 8 * m);
       WHO[8 * m + 4] = i;
-      WHO[8 * m + 5] = V.path[0] ?? -1;
-      WHO[8 * m + 6] = V.path[1] ?? -1;
+      WHO[8 * m + 5] = V.doors.length;
+      WHO[8 * m + 6] = V.doors.reduce((s, k, j) => s + (k << j), 0);
+      WHO[8 * m + 7] = V.start;
       m++;
     };
     const open = () => {
       box[0] = box[1] = 1e9;
       box[2] = box[3] = -1e9;
     };
-    const all = {};
-    for (const path of SUNS) {
-      // the part of the floor from where the sun is seen through these doors
-      const V = placed({ path, lit: [-X, -Y, X, Y] });
-      all[path] = V;
-      if (path.length) {
-        const before = all[path.slice(0, -1)];
-        open();
-        if (!before || !drop(before, ...W.mouths[path.at(-1)].c, 1.05)) {
-          all[path] = null;
-          continue;
+    // the parts of the floor from where the sun is seen through the same doors
+    const bent = W.cut != W.fieldCut,
+      parts = [{ start: -1, doors: [], path: [], lit: [-X, -Y, X, Y] }];
+    if (bent)
+      W.mouths.forEach(({ c }, k) => {
+        if (Math.abs(c[2] + Z) < 1)
+          parts.push({
+            start: k,
+            doors: [],
+            path: [k],
+            lit: [Math.max(-X, c[0] - 1), Math.max(-Y, c[1] - 1), Math.min(X, c[0] + 1), Math.min(Y, c[1] + 1)]
+          });
+      });
+    for (const V of parts) {
+      placed(V);
+      if (V.lit[0] >= V.lit[2] || V.lit[1] >= V.lit[3]) continue;
+      if (V.doors.length < (bent ? 4 : 2))
+        for (const k of [0, 1]) {
+          const path = [...V.path, k];
+          if (tidy(path).length > 2) continue;
+          open();
+          if (!drop(V, ...W.mouths[k].c, 1.05)) continue;
+          parts.push({
+            start: V.start,
+            doors: [...V.doors, k],
+            path,
+            lit: V.lit.map((l, i) => (i < 2 ? Math.max(l, box[i]) : Math.min(l, box[i])))
+          });
         }
-        const L = before.lit;
-        V.lit = [Math.max(L[0], box[0]), Math.max(L[1], box[1]), Math.min(L[2], box[2]), Math.min(L[3], box[3])];
-        if (V.lit[0] >= V.lit[2] || V.lit[1] >= V.lit[3]) {
-          all[path] = null;
-          continue;
-        }
-      }
       bits.forEach((p, i) => {
         open();
         if (drop(V, p[0], p[1], p[2], 0.33)) lay(V, i < 16 ? -1 : -2);
@@ -630,13 +679,10 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
     const k = foc(X, Y),
       list = [{ path: [], box: [0, 0, X, Y] }],
       rest = [],
-      kap = Math.tan(W.cut) / 2,
       points = [];
     for (let i = 0; i < 16; i++)
-      for (const r of [1, 0.7, 0.35, 0]) {
-        const z = kap ? (1 - Math.sqrt(Math.max(0, 1 - 4 * kap * kap * (r * r - 1)))) / (2 * kap) : 0;
-        points.push([r * Math.cos((i * Math.PI) / 8), r * Math.sin((i * Math.PI) / 8), z]);
-      }
+      for (const r of [1, 0.94, 0.7, 0.35, 0])
+        points.push([r * Math.cos((i * Math.PI) / 8), r * Math.sin((i * Math.PI) / 8), height(r)]);
     for (let i = 0; i < list.length; i++) {
       const { path, box, turn: M, shift: S } = placed(list[i]);
       if (list.length >= 24 || path.length > Math.min(14, view.deep - 1)) {
@@ -649,17 +695,17 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
         for (const p of points) {
           const [a, b0, c] = lab(W.mouths[m], p),
             v = [
-              M[0] * a + M[3] * b0 + M[6] * c + S[0] - cam.at[0],
-              M[1] * a + M[4] * b0 + M[7] * c + S[1] - cam.at[1],
-              M[2] * a + M[5] * b0 + M[8] * c + S[2] - cam.at[2]
+              M[0] * a + M[3] * b0 + M[6] * c + S[0] - eye.at[0],
+              M[1] * a + M[4] * b0 + M[7] * c + S[1] - eye.at[1],
+              M[2] * a + M[5] * b0 + M[8] * c + S[2] - eye.at[2]
             ],
-            z = dot(v, cam.f);
+            z = dot(v, eye.f);
           if (z < 0.1) {
             behind++;
             continue;
           }
-          const x = mid[0] + (k * dot(v, cam.R)) / z,
-            y = mid[1] + (k * dot(v, cam.U)) / z;
+          const x = mid[0] + (k * dot(v, eye.R)) / z,
+            y = mid[1] + (k * dot(v, eye.U)) / z;
           b[0] = Math.min(b[0], x);
           b[1] = Math.min(b[1], y);
           b[2] = Math.max(b[2], x);
@@ -726,7 +772,7 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
         }
     };
     // the box around the ball with the centre x and the radius r in the view V, added to `box`
-    const { R, U, f: F, at } = cam;
+    const { R, U, f: F, at } = eye;
     const span = (V, x, y, z, r) => {
       const { turn: M, shift: S } = V,
         a = M[0] * x + M[3] * y + M[6] * z + S[0] - at[0],
@@ -764,6 +810,7 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       box[0] = box[1] = 1e9;
       box[2] = box[3] = -1e9;
     };
+    if (eye != cam) cover(0, 0, X, Y, -1); // here the walls need the longer way of the shader
     for (const V of views) {
       if (V.path.length) cover(...V.box, -1);
       for (const p of bits) {
@@ -824,14 +871,21 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
     });
     return [0, 1].reduce((v, k) => add(v, add(W.passDir(k ^ 1, s), s, -1), w[k] * (1 - 2 * w[k ^ 1])), s);
   };
+  // The light from the directions s in the middle of the straight way from a to b, seen from a. `lamp` needs room coordinates.
+  const lit = (a, b, ...s) => {
+    const m = sc(add(a, b), 0.5),
+      w = doorsOn(a, m);
+    w.push(...W.out(W.along(w, m)));
+    const x = W.along(w, m);
+    return s.map(s => passAll(back(w), lamp(x, s)));
+  };
   // Bodies for the shader, sorted into groups of eight neighbours. A body near a door is given several times: at its own
   // place, and where it is seen through each door. The shader finds out which of them is there, for every point.
   const bodies = () => {
     const L = [],
       S = view.marked || (() => false);
     const solid = (a, r, b, rod, c, mark) => {
-      const mid = sc(add(a, b), 0.5),
-        all = [[a, b, lamp(mid, SUN), lamp(mid, [0, 0, 1])]];
+      const all = [[a, b, ...lit(a, b, SUN, [0, 0, 1])]];
       // the copies through each door, and the copies of these through the next one
       const copies = ([x, y, s, u], from, deep) => {
         for (let k = 0; k < 2; k++) {
@@ -846,14 +900,19 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
         if (L.length < MAXT)
           L.push([...x, r, ...y, rod, ...a, all.length > 1 ? 1 : 0, ...c, mark ? 2 : 1, 0, 0, 0, 0, ...s, 0, ...u, 0]);
     };
+    // things given in room coordinates
+    const fixed = (a, r, b, ...o) => {
+      const w = W.into(a);
+      solid(W.along(w, a), r, W.along(w, b), ...o);
+    };
     for (const b of W.balls) solid(b.x, b.r * b.size, b.x, 0, HUE[b.hue], S(b));
     for (const l of W.links)
       if (l.show) solid(l.a.x, l.r * Math.min(l.a.size, l.b.size), W.seen(l.w, l.b.x), 1, HUE[l.hue], S(l.a));
-    for (const B of W.bars) solid(B.a, B.r, B.b, 1, HUE[B.hue]);
+    for (const B of W.bars) fixed(B.a, B.r, B.b, 1, HUE[B.hue]);
     for (const H of W.wheels) {
       const m = S(H);
-      solid(add(H.c, H.u, -0.12), 0.09, add(H.c, H.u, 0.12), 1, HUE[1], m);
-      W.paddles(H).forEach((e, i) => solid(add(H.c, sc(e, 0.1)), H.r, add(H.c, sc(e, H.R)), 1, HUE[i ? 1 : 2], m));
+      fixed(add(H.c, H.u, -0.12), 0.09, add(H.c, H.u, 0.12), 1, HUE[1], m);
+      W.paddles(H).forEach((e, i) => fixed(add(H.c, sc(e, 0.1)), H.r, add(H.c, sc(e, H.R)), 1, HUE[i ? 1 : 2], m));
     }
     // the arm of a swinging mouth
     for (const G of W.mouths) {
@@ -861,10 +920,10 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       if (!L) continue;
       const x = add(G.T.c, [0, 0, -L]),
         u = add(x, G.c, -1);
-      solid(add(x, [0, 0.14, 0]), 0.09, add(x, [0, -0.14, 0]), 1, HUE[1]);
-      solid(x, 0.045, add(G.c, u, 1 / no(u)), 1, HUE[1]);
+      fixed(add(x, [0, 0.14, 0]), 0.09, add(x, [0, -0.14, 0]), 1, HUE[1]);
+      fixed(x, 0.045, add(G.c, u, 1 / no(u)), 1, HUE[1]);
     }
-    for (const E of W.emitters) if (E.nozzle) solid(E.at, 0.12, add(E.at, E.dir, 0.16), 1, [0.35, 0.4, 0.42], S(E));
+    for (const E of W.emitters) if (E.nozzle) fixed(E.at, 0.12, add(E.at, E.dir, 0.16), 1, [0.35, 0.4, 0.42], S(E));
     // order along a space-filling curve
     const code = b => {
       let c = 0;
@@ -916,6 +975,7 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       ['s', 'side']
     ])
       inset[a] += (inset[b] - inset[a]) * (Math.abs(inset[b] - inset[a]) < 0.5 ? 1 : 1 - Math.exp(-dt * 12));
+    setEye();
     const g = W.mouths,
       [mx, my] = middle(),
       mid = [(mx / w) * X, (1 - my / h) * Y];
@@ -924,8 +984,8 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       gl.uniform2f(q.u('res'), X, Y);
       gl.uniform2f(q.u('mid'), ...mid);
       gl.uniform1f(q.u('foc'), foc(X, Y));
-      gl.uniform3fv(q.u('camP'), cam.at);
-      gl.uniformMatrix3fv(q.u('camM'), false, [...cam.R, ...cam.U, ...cam.f]);
+      gl.uniform3fv(q.u('camP'), eye.at);
+      gl.uniformMatrix3fv(q.u('camM'), false, [...eye.R, ...eye.U, ...eye.f]);
       gl.uniform3fv(
         q.u('mouth'),
         g.flatMap(G => G.c)
@@ -935,7 +995,8 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
         false,
         g.flatMap(G => col3(G.Q))
       );
-      gl.uniform1f(q.u('kap'), Math.tan(W.cut) / 2);
+      gl.uniform2f(q.u('bend'), Math.sin(W.cut), Math.cos(W.cut));
+      gl.uniform2f(q.u('rest'), Math.sin(W.fieldCut), Math.cos(W.fieldCut));
     };
     const [views, rest] = images(X, Y, mid),
       [n, ng] = (divide(), bodies()),
@@ -1027,30 +1088,43 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
   // Finds what lies under the finger. The line of sight continues through the doors. Returns
   //   what  'ball', 'ring', 'wheel', 'jet', 'door' (the opening of a ring) or 'wall'
   //   x     the point along the straight line, w the doors crossed on the way, y the real point
+  // The search runs in room coordinates, in which the camera is given. For a ball, w and y lead on to the coordinates of the
+  // ball.
   view.pick = (X, Y, slack = 12, skip) => {
     const g = W.mouths,
       k0 = foc(...size()),
       [o0, d0] = view.ray(X, Y),
-      w = [];
+      w = [],
+      places = new Map(),
+      place = b => {
+        if (!places.has(b)) places.set(b, W.along(W.out(b.x), b.x));
+        return places.get(b);
+      };
     let o = o0,
       d = d0,
       run = 0,
       door = null;
-    const at = (t, hit) => ({ ...hit, t: run + t, x: add(o0, d0, run + t), w: w.slice(), y: add(o, d, t), dir: d });
+    const at = (t, hit) => {
+      const e = hit.b ? back(W.out(hit.b.x)) : [];
+      return {
+        ...hit,
+        t: run + t,
+        x: add(o0, d0, run + t),
+        w: tidy([...w, ...e]),
+        y: W.along(e, add(o, d, t)),
+        dir: passAll(e, d)
+      };
+    };
     for (let leg = 0; leg < 5; leg++) {
       let t = 60,
         via = -1;
-      g.forEach((G, k) => {
-        const q = rel(G, o),
-          e = tv(G.Q, d);
-        if (Math.abs(e[2]) < 1e-6) return;
-        const s = -q[2] / e[2],
-          p = add(q, e, s);
-        if (s > 1e-4 && s < t && dot(p, p) < 1) {
+      for (const k of [0, 1]) {
+        const s = 60 * pierce(k, o, add(o, d, 60), W.fieldCut);
+        if (s > 1e-4 && s < t) {
           t = s;
           via = k;
         }
-      });
+      }
       let best = null,
         m = 1e9;
       // `D` is the distance on the screen in pixels from the edge of the object
@@ -1079,10 +1153,10 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       };
       const lim = leg ? slack * 0.6 : slack,
         hole = via < 0 ? null : rel(g[via], add(o, d, t));
-      for (const b of W.balls) if (!b.gone && b !== cam.ride && b !== skip) near(b.x, b.r, lim, { what: 'ball', b });
+      for (const b of W.balls) if (!b.gone && b !== cam.ride && b !== skip) near(place(b), b.r, lim, { what: 'ball', b });
       for (const l of W.links)
-        if (l.show && !l.w.length && !l.a.gone && l.a !== skip)
-          seg(l.a.x, l.b.x, l.r, lim * 0.7, { what: 'ball', b: l.a });
+        if (l.show && !l.a.gone && l.a !== skip && !tidy([...back(W.out(l.a.x)), ...l.w, ...W.out(l.b.x)]).length)
+          seg(place(l.a), place(l.b), l.r, lim * 0.7, { what: 'ball', b: l.a });
       // the space inside a frame counts too, after everything solid
       const seen = new Set();
       for (const b of W.balls) {
@@ -1090,7 +1164,7 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
         seen.add(b.part);
         const L = W.body(b),
           c = W.centre(b),
-          r = 0.7 * Math.max(...L.map(q => no(add(q.x, c, -1)))),
+          r = 0.7 * Math.max(...L.map(q => no(add(place(q), c, -1)))),
           u = add(c, o, -1),
           s = dot(u, d);
         if (no(add(u, d, -s)) < r && s > 0.05 && s < t && 5 + s * 0.01 < m) {
