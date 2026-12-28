@@ -5,6 +5,14 @@ const smooth = t => {
   t = Math.max(0, Math.min(1, t));
   return t * t * t * (10 - 15 * t + 6 * t * t);
 };
+// The way of a portal that moves at the speed v from the very beginning, so that a scene starts without a field. It brakes within the
+// time b at the distance d, waits, and in the last `back` seconds of the period n it returns, turns around and is again at the speed v.
+const stroke = (t, v, d, b, n, back) => {
+  const q = Math.max(0, Math.min(1, (t - d / v + b / 2) / b)),
+    u = 1 - (n - t) / back;
+  if (u > 0) return -d * (1 - smooth(u)) + v * back * u * u * u * (4 - 7 * u + 3 * u * u);
+  return -v * Math.min(t, d / v - b / 2) - v * b * (q - q * q * q * (1 - q / 2));
+};
 const ARM = 1.5;
 const PATHS = (() => {
   const { turn, sc } = Field,
@@ -16,38 +24,13 @@ const PATHS = (() => {
       const t = mod(p, 4.4);
       return { c: [0, 0, -depth * (t < 1 ? 0 : t < 2 ? smooth(t - 1) : t < 2.9 ? 1 : 1 - smooth((t - 2.9) / 1.1))] };
     },
-    // falls 2.6: speeds up to 1.7 within 0.4 seconds, falls on at this speed and brakes within 0.12 seconds. Then rises
-    stop: p => {
-      const t = mod(p, 5),
-        T1 = 0.4 + (2.6 - 0.34 - 0.102) / 1.7,
-        u = Math.min(0.12, t - T1),
-        z = t < 0.4 ? 2.125 * t * t : t < T1 ? 0.34 + 1.7 * (t - 0.4) : 0.34 + 1.7 * (T1 - 0.4 + u - (u * u) / 0.24);
-      return { c: [0, 0, t < 3.8 ? -z : -2.6 * (1 - smooth((t - 3.8) / 1.2))] };
-    },
-    // slams down by 6.3: speeds up to 7 within 1.4 seconds, brakes within 0.4, waits and rises. The speed follows smooth curves,
-    // so the acceleration never jumps.
-    slam: p => {
-      const t = mod(p, 5) - 0.3,
-        v = 7,
-        T = 1.4,
-        B = 0.4,
-        way = q => ((q = Math.max(0, Math.min(1, q))), q * q * q * (1 - q / 2)), // integral of 3 q^2 - 2 q^3
-        z = v * T * way(t / T) + v * B * (Math.max(0, Math.min(1, (t - T) / B)) - way((t - T) / B));
-      return { c: [0, 0, t < 3 ? -z : -((v * (T + B)) / 2) * (1 - smooth((t - 3) / 1.5))] };
-    },
+    stop: p => ({ c: [0, 0, stroke(mod(p, 5), 1.7, 2.6, 0.12, 5, 1.6)] }),
+    slam: p => ({ c: [0, 0, stroke(mod(p, 5), 7, 5.95, 0.4, 5, 1.6)] }),
     // turns on an arm around an axle ARM below, at one radian per second
     arm: Object.assign(p => ({ c: [ARM * Math.sin(p), 0, ARM * (Math.cos(p) - 1)], R: rot([0, 1, 0], p) }), {
       arm: ARM
     }),
-    // slides to the left at the speed 1.4 while the cube falls in, waits and slides back
-    side: p => {
-      const t = Math.max(0, mod(p, 4.6) - 0.25),
-        v = 1.4,
-        a = 0.4,
-        u = Math.min(t, 1.6),
-        x = u < a ? (v * u * u) / 2 / a : u < 1.2 ? v * (u - a / 2) : 1.2 * v - (v * (1.6 - u) ** 2) / 2 / a;
-      return { c: [-(t < 2.4 ? x : 1.2 * v * (1 - smooth((t - 2.4) / 1.6))), 0, 0] };
-    },
+    side: p => ({ c: [stroke(mod(p, 4.6), 1.4, 1.68, 0.4, 4.6, 1.6), 0, 0] }),
     shake: p => ({ c: [0.55 * Math.sin(4 * p), 0, 0.3 * Math.sin(2.3 * p)] })
   };
 })();
@@ -109,9 +92,9 @@ const SCENES = () => {
     L.push({ group, id, name, say, set, view: [0.32, 0.44, 1], tall: TALL[id] || 1, ...o });
   // A block on a pedestal under an orange portal, and a tilted blue portal next to it
   const pedestal = (W, pace) => {
-    const top = -2.8;
+    const top = -1.9; // the portal stops where a bulging opening is still inside the room
     W.G = [0, 0, -9.8];
-    W.setMouth(0, [-2.6, 0, 2.1], UP);
+    W.setMouth(0, [-2.6, 0, 2.7], UP);
     W.setMouth(1, [0, 0, -2.4], rot([0, 1, 0], PI / 4));
     W.move(0, { prog: 'slam', pace });
     W.pedestal([-2.6, 0], top); // every corner of the block lies between four balls
@@ -203,7 +186,7 @@ const SCENES = () => {
     'The orange portal slides to the left under a falling cube. The cube flies out of the blue portal towards the right.',
     W => {
       W.setMouth(0, [-0.6, 0, -2.6], UP);
-      W.setMouth(1, [1.45, 0, -2.6], DOWN);
+      W.setMouth(1, [1.75, 0, -2.6], DOWN);
       W.move(0, { prog: 'side' });
       const cube = { kind: 'cube', x: [-1.45, 0, -0.9], hue: 1, size: 0.9 };
       W.addEmitter({ sync: true, every: 4.6, off: 0, start: true, clear: true, list: [cube] });

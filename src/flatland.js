@@ -21,34 +21,17 @@ const Flatland = (cv, P) => {
     hand = null, // the finger that holds something
 
     // ---- motion of the portals -------------------------------------------------------------------------------------------------
+    // The portal moves at the speed v from the very beginning, so that a scene starts without a field. It brakes within the time b at the
+    // distance d, waits, and in the last `back` seconds of the period n it returns, turns around and is again at the speed v.
     // Both speed and acceleration change without jumps.
-    smooth = q => ((q = max(0, min(1, q))), q * q * (3 - 2 * q)),
-    PATHS = {
-      // speeds up to 7 within 1.4 seconds, brakes within 0.4, waits and rises
-      slam: p => {
-        const t = (((p % 5) + 5) % 5) - 0.3,
-          v = 7,
-          T = 1.4,
-          B = 0.4,
-          way = q => ((q = max(0, min(1, q))), q * q * q * (1 - q / 2)),
-          z = v * T * way(t / T) + v * B * (max(0, min(1, (t - T) / B)) - way((t - T) / B)),
-          u = max(0, min(1, (t - 3) / 1.5));
-        return [0, t < 3 ? -z : -((v * (T + B)) / 2) * (1 - u * u * u * (10 - 15 * u + 6 * u * u))];
-      },
-      // goes down at the speed 2 and stops within a tenth of a second
-      halt: p => {
-        const t = (((p % 6) + 6) % 6) - 0.3,
-          v = 2,
-          T = 0.5,
-          way = q => ((q = max(0, min(1, q))), q * q * q * (1 - q / 2)),
-          E = 1.72,
-          B = 0.1,
-          z = v * T * way(t / T) + v * max(0, min(E - T, t - T)) + v * B * (max(0, min(1, (t - E) / B)) - way((t - E) / B)),
-          u = max(0, min(1, (t - 4) / 1.5)),
-          end = v * (T / 2 + E - T + B / 2);
-        return [0, t < 4 ? -z : -end * (1 - u * u * u * (10 - 15 * u + 6 * u * u))];
-      }
-    };
+    stroke = (v, d, b, n, back) => p => {
+      const t = ((p % n) + n) % n,
+        q = max(0, min(1, (t - d / v + b / 2) / b)),
+        u = 1 - (n - t) / back;
+      if (u > 0) return [0, -d * (1 - u * u * u * (10 - 15 * u + 6 * u * u)) + v * back * u * u * u * (4 - 7 * u + 3 * u * u)];
+      return [0, -v * min(t, d / v - b / 2) - v * b * (q - q * q * q * (1 - q / 2))];
+    },
+    PATHS = { slam: stroke(7, 5.95, 0.4, 5, 1.6), halt: stroke(2, 3.04, 0.1, 6, 1.6) };
   const mouth = (c, turn = 0) => ({ c: c.slice(), e: rot(turn), V: [0, 0], a: [0, 0], home: c.slice(), path: null, pace: 1, p: 0, r: 1, on: true, held: false });
   const goal = (g, d = 0) => (g.path ? add(g.home, PATHS[g.path]((g.p + d) * g.pace)) : g.home);
   const moveMouth = (g, h) => {
@@ -414,7 +397,7 @@ const Flatland = (cv, P) => {
         if (l < 0.05) return;
         // something fixed behind the body holds it
         const f = sc(mul(rot(b.a), u), 1 / l),
-          held = C.some(c => c.d > 0.012 && ((c.A.b === b && (!c.B ? c.u !== F.g[i >> 1].V : c.B.b.fixed) && dot(c.n, f) > 0.5) || (c.B && c.B.b === b && c.A.b.fixed && dot(c.n, f) < -0.5)));
+          held = C.some(c => c.d > 0.012 && ((c.A.b === b && (!c.B ? c.u !== F.g[i >> 1].V : c.B.b.fixed) && dot(c.n, f) > 0.5) || (c.B && c.B.b === b && c.A.b.fixed && dot(mul(c.n, con(c.B.T)), f) < -0.5)));
         if (!held && d > 0.35 * RIM) return;
         const n = [-u[1] / l, u[0] / l],
           s = dot(n, y),
@@ -438,11 +421,26 @@ const Flatland = (cv, P) => {
     F.bodies = F.bodies.filter(b => !b.gone || b.size > 0.03);
   };
   const pass = (b, k) => {
+    // the ends of both openings are the same places, so what is known about a touch goes along
+    const T = b.touch.slice(2 * k, 2 * k + 2).map(c => c && { ...c, v: throughV(k, c.v) });
     b.v = throughV(k, b.v);
     b.x = through(k, b.x);
     b.a += Math.atan2(...turnOf(k).slice().reverse());
-    b.touch = [];
+    b.touch = k ? T : [null, null, ...T];
     b.trail.push(null);
+  };
+
+  // An opening that moves can sweep over the centre of a body. The body is then on the other side, before anything is worked out from its side.
+  const sweep = before => {
+    for (const b of F.bodies) {
+      if (b.fixed || b.gone) continue;
+      for (const k of [0, 1]) {
+        const g = F.g[k];
+        if (!P.crosses(mul(add(b.x, before[k], -1), con(g.e)), local(g, b.x), F.h)) continue;
+        pass(b, k);
+        break;
+      }
+    }
   };
 
   // ---- steps ------------------------------------------------------------------------------------------------------------------
@@ -456,9 +454,12 @@ const Flatland = (cv, P) => {
     if (F.g.some((g, k) => no(add(g.c, before[k], -1)) + no(g.V) + no(V0[k]) > 0))
       F.g.forEach((g, k) => {
         g.a = sc(add(g.V, V0[k], -1), 1 / h);
-        g.V = sc(add(g.V, V0[k]), 0.5);
+        g.V = V0[k];
         g.c = sc(add(g.c, before[k]), 0.5);
       });
+    const half = F.g.map(g => g.c);
+    sweep(before);
+    F.g.forEach((g, k) => (g.V = sc(add(now[k].V, V0[k]), 0.5)));
     solve();
     for (const b of F.bodies) {
       if (b.fixed || b.gone) continue;
@@ -481,6 +482,7 @@ const Flatland = (cv, P) => {
       if (hand && hand.b === b) pull(h);
     }
     F.g.forEach((g, k) => Object.assign(g, now[k]));
+    sweep(half);
     contacts();
     for (let i = 0; i < 6; i++) relax(h, true);
     F.bodies.forEach((b, i) => {
@@ -490,7 +492,7 @@ const Flatland = (cv, P) => {
       b.a += b.w * h;
       for (const k of [0, 1]) {
         const g = F.g[k],
-          a = mul(add(x, before[k], -1), con(g.e)),
+          a = local(g, x),
           c = local(g, b.x);
         if (P.crosses(a, c, F.h)) {
           pass(b, k);
@@ -563,11 +565,11 @@ const Flatland = (cv, P) => {
   // ---- scenes -----------------------------------------------------------------------------------------------------------------
   const UP = 0,
     pedestal = (x, pace, orange = x) => () => {
-      F.g = [mouth([orange, 2.1], UP), mouth([0.1, -2.4], -PI / 4)];
+      F.g = [mouth([orange, 2.7], UP), mouth([0.1, -2.4], -PI / 4)];
       F.g[0].path = 'slam';
       F.g[0].pace = pace;
-      column(x, 0.4, -2.8);
-      F.sources = [{ id: 'a', every: 5, lead: 0, kind: 'cube', x: [x, -2.499], keep: 1 }];
+      column(x, 0.4, -1.9);
+      F.sources = [{ id: 'a', every: 5, lead: 0, kind: 'cube', x: [x, -1.599], keep: 1 }];
     };
   F.scenes = [
     { id: 'fast', name: 'Fast portal', say: 'The orange portal slams down over a block on a pedestal. The block flies out of the blue portal.', set: pedestal(-2.6, 1) },
@@ -630,7 +632,7 @@ const Flatland = (cv, P) => {
     F.sources = [];
     hand = null;
     s.set();
-    for (const g of F.g) g.c = goal(g).slice();
+    for (const g of F.g) moveMouth(g, 0);
     if (F.weight != null && no(F.G)) F.G = [0, -F.weight];
     cycle();
     for (const b of F.bodies) b.size = 1;
@@ -655,7 +657,7 @@ const Flatland = (cv, P) => {
   // The glow is the strength of the field, the acceleration of a body at rest: black where there is none, dim for normal gravity, bright where it is
   // strong.
   const glow = m => {
-    const q = m / (1.7 * (no(F.G) || 5));
+    const q = m / (1.7 * (no(F.G) || 1.6));
     return (q * q) / (1 + q * q); // from 0 to 1
   };
   {

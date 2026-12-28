@@ -18,11 +18,13 @@ vec3 own(int k, vec3 x) { return (x - mouth[k]) * Q[k]; }
 float surface(int k, vec3 o, vec3 d, vec2 a, float s) {
   vec3 q = own(k, o), e = d * Q[k];
   float b = a.x * dot(q, e) - a.y * e.z, c = a.x * (dot(q, q) - 1.) - 2. * a.y * q.z, D = b * b - a.x * c, t = -1.;
-  // a ray that only grazes the sphere, for less than 0.0004, does not go through it
-  if (D < 4e-8 * a.x * a.x)
+  // A ray that only grazes the sphere does not go through it. From afar D has a rounding error of up to 0.00001, so there we leave out everything
+  // that grazes it for less than 0.01. A ray that has just gone in starts close to the sphere and always finds its way out.
+  if (D < (abs(c) > 4e-3 ? 2.5e-5 : 4e-8) * a.x * a.x)
     return -1.;
   float h = -b - (b < 0. ? -1. : 1.) * sqrt(D);
-  if (abs(h) > 1e-9) {
+  // A ray that has just gone through starts on the sphere, up to rounding. The nearer root is then the place that it comes from.
+  if (abs(h) > 1e-9 && abs(c) > 8e-5 * abs(a.x)) {
     float f = c / h;
     vec3 p = q + f * e;
     if (f > s && 2. * p.z * a.x + (dot(p, p) - 1.) * a.y < 1e-4)

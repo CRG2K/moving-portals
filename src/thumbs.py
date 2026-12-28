@@ -11,13 +11,13 @@ from see import page
 
 # time of the picture in seconds, where it differs from one second
 TIME = dict(
-    plop=2.0, stop=2.5, shape=7.4, twist=1.4, station=3.2, empty=0.1,
+    launch=0.8, slam=1.9, plop=1.9, stop=2.3, shape=7.2, twist=1.4, station=3.2, empty=0.1,
     sprinkler=5.0, leak=1.2, self=4.4, rope=1.5, dominoes=0.1,
-    swing=2.2, side=1.75, tumble=2.6, wells=1.6, pendulum=1.2,
+    swing=2.2, side=1.3, tumble=2.6, wells=1.6, pendulum=1.2,
 )
 pictures = json.load(open('thumbs.json')) if sys.argv[1:] else {}
 with page(w=480, h=360, scale=1.5, touch=False) as tab:
-    tab.evaluate("document.body.classList.add('bare')")
+    tab.evaluate("document.body.classList.add('bare'); __z.dims(false)")
     for name in sys.argv[1:] or tab.evaluate('__z.LIB.map(s => s.id)'):
         tab.evaluate(f"__z.load('{name}'); __z.run({TIME.get(name, 1.0)})")
         if name != 'well':
