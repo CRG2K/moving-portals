@@ -28,7 +28,7 @@ A braking portal pulls on everything nearby, because the two sides of its openin
 
 ### A flat opening and a half-sphere
 
-We repeated the measurement with openings bulging into a half-sphere, with the same rings. The speeds differ by less than 0.3 percentage points, which is the error of the computation. The scene "Flat or half-sphere?" switches between both shapes.
+Only the ring matters. A flat disc or a half-sphere on the same ring must give the same motion. The simulation does not assume this. It joins the fields of both sides on the chosen surface, and things cross there. We ran 20 scenes for 5 seconds with a flat opening and with a half-sphere to either side. In 19 of them all things stay within 1.1% of the radius of the ring of each other. In "tumble" the difference reaches 24% of the radius, because small errors of the time step grow there.
 
 ### A ball falling from one portal into the other
 
@@ -55,6 +55,7 @@ The settings of the room are gravity, bounce, air resistance, the speed of time 
 | Setting | Effect |
 |---|---|
 | Gravity goes through | Switched off, gravity is the same everywhere, as in the games |
+| 2D / 3D | Switches between a flat slice of the room with the acceleration at every point, and the room itself |
 | Bulge | Changes the opening from a flat disc to a half-sphere |
 
 For your own motions, write a function of the time. Added to `examples/gravity.js`, these lines let the first portal go round in a circle:

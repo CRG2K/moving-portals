@@ -7,7 +7,7 @@
 *{box-sizing:border-box}html,body{height:100%;margin:0;overscroll-behavior:none}
 body{background:#0f1517;color:var(--text);font:500 15px/20px Inter,"Avenir Next",Avenir,"Segoe UI",Roboto,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;color-scheme:dark;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 [hidden]{display:none!important}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}#c{transition:opacity .16s}#g{pointer-events:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}#c{transition:opacity .16s}#g,#flat{pointer-events:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;touch-action:pan-y;-webkit-tap-highlight-color:transparent;cursor:pointer}button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--mark);outline-offset:-2px;border-radius:8px}
 svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ico{width:48px;height:48px;display:grid;place-items:center;border-radius:12px}.ico:active{background:#ffffff1f}.ico:disabled{opacity:.3}.ico[aria-pressed=true]{color:#12181a;background:var(--mark)}
@@ -65,7 +65,7 @@ h3{margin:14px 0 0;font-size:15px;font-weight:650;color:var(--text)}h3:first-chi
 @media (min-width:900px) and (min-height:500px) and (max-height:720px){#say{left:104px}}
 @media (min-width:900px) and (min-height:500px){#lbar{max-width:1080px;margin:0 auto}}
 #tabs{flex:1;display:flex;margin-left:-10px}#tabs button{height:44px;padding:0 10px;font-size:15px;font-weight:600;color:var(--dim);position:relative}#tabs button[aria-selected=true]{color:var(--text)}#tabs button[aria-selected=true]::after{content:"";position:absolute;left:10px;right:10px;bottom:5px;height:2px;border-radius:1px;background:var(--mark)}
-#sheets{height:40px;padding:0 13px;margin:0 4px;border-radius:11px;background:var(--panel);display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;flex:none}#sheets svg{width:20px;height:20px}#sheets:active{background:var(--raised)}.bare #sheets{display:none}
+#sheets{height:40px;padding:0 13px;margin:0 4px;border-radius:11px;background:var(--panel);display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px;flex:none}#dims{display:flex;flex:none;padding:3px;margin:0 4px;border-radius:12px;background:var(--panel)}#dims button{height:36px;min-width:48px;border-radius:9px;font-size:16px;font-weight:700;color:var(--dim)}#dims button[aria-pressed=true]{background:var(--mark);color:#12181a}#sheets svg{width:20px;height:20px}#sheets:active{background:var(--raised)}.bare #sheets{display:none}
 #sheet{position:fixed;inset:0;z-index:5;background:#12181a;display:flex;flex-direction:column;touch-action:none}#sheet .cap{display:flex;align-items:center;justify-content:space-between;padding:calc(2px + var(--t)) 6px 0 16px}#sheet h1{margin:0;font-size:18px;line-height:24px;font-weight:650}
 #sheet .tabs{display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px;scrollbar-width:none;touch-action:pan-x;overscroll-behavior:contain}#sheet .tabs::-webkit-scrollbar{display:none}#sheet .tabs button{flex:none;height:38px;padding:0 13px;border-radius:10px;background:var(--raised);font-weight:600;font-size:14px;touch-action:pan-x}#sheet .tabs button[aria-pressed=true]{background:var(--mark);color:#12181a}
 #sheet .see{position:relative;flex:1;min-height:0}#sheet canvas{position:absolute;cursor:grab}#sheet .under{position:absolute;padding:0 16px;font-size:13px;color:var(--dim);pointer-events:none}
@@ -76,8 +76,8 @@ h3{margin:14px 0 0;font-size:15px;font-weight:650;color:var(--text)}h3:first-chi
 .read{position:fixed;inset:0;background:#12181a;overflow-y:auto;overscroll-behavior:contain;z-index:5;touch-action:pan-y;-webkit-user-select:text;user-select:text}.read .cap{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;max-width:712px;margin:0 auto;padding:calc(6px + var(--t)) 6px 6px 16px;background:#12181a}.read h1{margin:0;font-size:20px;line-height:26px}
 .read article{max-width:712px;margin:0 auto;padding:4px 16px calc(48px + var(--b));font-size:16px;line-height:25px;font-weight:450}.read h2{margin:34px 0 8px;font-size:20px;line-height:26px;font-weight:650}.read h3{margin:24px 0 6px;font-size:16px;line-height:22px}.read p{margin:0 0 14px}.read ul,.read ol{margin:0 0 14px;padding-left:24px}.read li{margin:0 0 6px}.read a{color:var(--mark);overflow-wrap:anywhere}.read code{font:14px/20px ui-monospace,Menlo,monospace;background:var(--raised);border-radius:5px;padding:1px 5px}
 .read article svg{display:inline-block;width:auto;height:auto;fill:currentColor;stroke:none;max-width:none}.eq{overflow-x:auto;padding:6px 0 18px;text-align:center;touch-action:pan-x pan-y}.read img{display:block;width:100%;border-radius:12px;margin:4px 0}.read .wide{overflow-x:auto;touch-action:pan-x pan-y}.read table{border-collapse:collapse;font-size:14px;line-height:20px;margin:0 0 14px}.read td,.read th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--line)}.read article button{color:var(--mark);text-decoration:underline;text-underline-offset:3px;touch-action:pan-y}
-</style></head><body><canvas id="c" tabindex="0" aria-label="A room with two portals. Drag to turn the view, tap to throw a ball, or hold to open a menu."></canvas><canvas id="g" aria-hidden="true"></canvas>
-<header id="top"><button id="scenes" aria-label="Scenes"></button><button class="ico" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" hidden></button><button class="ico" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" hidden></button><button id="sheets" title="Show space as a glued sheet"></button><button class="ico pc" id="help" aria-label="Mouse and keys" title="Mouse and keys"></button></header>
+</style></head><body><canvas id="c" tabindex="0" aria-label="A room with two portals. Drag to turn the view, tap to throw a ball, or hold to open a menu."></canvas><canvas id="flat" hidden aria-hidden="true"></canvas><canvas id="g" aria-hidden="true"></canvas>
+<header id="top"><button id="scenes" aria-label="Scenes"></button><button class="ico" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" hidden></button><button class="ico" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" hidden></button><div id="dims" role="group" aria-label="View"><button>2D</button><button>3D</button></div><button id="sheets" title="Show space as a glued sheet"></button><button class="ico pc" id="help" aria-label="Mouse and keys" title="Mouse and keys"></button></header>
 <p id="say"></p><div id="toast" role="status"></div><p id="hint"></p><p id="msg"></p>
 <div id="shelf"></div>
 <button id="leave" hidden>Stop following</button>
@@ -7047,6 +7047,8 @@ const World = (fields, core) => {
   W.along = (w, x) => along(W.mouths, w, x);
   // Doors crossed by the straight way from x0 to x1 in room coordinates, while the mouths move from g0 to their present places.
   W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.fieldCut, W.fieldCut);
+  // The same for the coordinates of the present doors
+  W.crossed = (x0, x1) => doors(x0, x1, W.mouths, W.mouths, W.cut, W.cut);
   // The walls and everything else that is fixed in the room is given in room coordinates, where the doors are the flattest ones
   // (angle W.fieldCut). Bodies are given in the coordinates that belong to the present doors (angle W.cut). The two differ only
   // for places between the flattest door and the present one. `into` lists the doors that lead from the room coordinates x to
@@ -8854,11 +8856,16 @@ const View = (cv, W, shaders, fail) => {
   view.home = (yaw, pitch, zoom = 1, c = [0, 0, 0]) => stand(c, yaw, pitch, HOME * zoom);
   // Circles around the point ahead.
   view.turn = (dx, dy) => {
+    if (view.plane) return;
     const { yaw, pitch, roll } = angles();
     stand(ahead(), yaw + dx, pitch + dy, cam.dist, roll);
   };
   // Changes the distance to the point ahead by the factor k.
   view.zoom = k => {
+    if (view.plane) {
+      view.lens = bound(view.lens / k, 1, 24);
+      return;
+    }
     const { yaw, pitch, roll } = angles();
     stand(ahead(), yaw, pitch, cam.dist * k, roll);
   };
@@ -8936,7 +8943,30 @@ const View = (cv, W, shaders, fail) => {
   let before = null;
   view.newRoom = () => (before = null);
   view.heading = () => angles().yaw;
+  // The flat view looks at the slice y = 0 straight from the front, from far away.
+  let kept = null;
+  view.flatten = on => {
+    if (on == !!view.plane) return;
+    if (on) {
+      kept = { ...angles(), dist: cam.dist, lens: view.lens, c: ahead() };
+      view.plane = true;
+      cam.ride = null;
+      // the whole room between the bars at the top and the bottom
+      const [w, h] = size();
+      view.lens *= (FAR * Math.min(w / (2 * W.ROOM[0] + 0.3), (h - 170) / (2 * W.ROOM[2] + 0.1))) / foc(w, h);
+      stand([0, 0, 0], 0, 0, FAR);
+    } else {
+      view.plane = false;
+      view.lens = kept.lens;
+      stand(kept.c, kept.yaw, kept.pitch, kept.dist);
+    }
+  };
   view.camera = dt => {
+    if (view.plane) {
+      const c = ahead();
+      stand([c[0], 0, c[2]], 0, 0, FAR);
+      return;
+    }
     if (cam.loose) {
       if (before) for (const k of W.cross(cam.at, cam.at, before)) enter(k);
       before = W.mouths.map(g => ({ ...g, c: g.c.slice(), Q: g.Q.slice() }));
@@ -9769,7 +9799,18 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
     heads.forEach((h, i) => TH.set(h, 4 * WIDE * i + 16));
     return [L.length, ng];
   };
+  const slide = dt => {
+    for (const [a, b] of [
+      ['r', 'right'],
+      ['b', 'bottom'],
+      ['u', 'up'],
+      ['s', 'side']
+    ])
+      inset[a] += (inset[b] - inset[a]) * (Math.abs(inset[b] - inset[a]) < 0.5 ? 1 : 1 - Math.exp(-dt * 12));
+  };
   view.render = dt => {
+    slide(dt);
+    if (view.plane) return view.flat();
     const [w, h] = size(),
       dp = Math.min(3, (devicePixelRatio || 1) * view.scale),
       X = Math.max(2, Math.round(w * dp)),
@@ -9781,13 +9822,6 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
     }
     if (!fbo) canvases(X, Y);
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    for (const [a, b] of [
-      ['r', 'right'],
-      ['b', 'bottom'],
-      ['u', 'up'],
-      ['s', 'side']
-    ])
-      inset[a] += (inset[b] - inset[a]) * (Math.abs(inset[b] - inset[a]) < 0.5 ? 1 : 1 - Math.exp(-dt * 12));
     setEye();
     const g = W.mouths,
       [mx, my] = middle(),
@@ -10023,6 +10057,245 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
     return door ? { ...door, wall } : wall || at(5, { what: 'none' });
   };
   return view;
+};
+
+// The flat view: the room seen straight from the front, with a flat slice through its middle (y = 0) that shows how strongly and
+// which way a ball at rest is pulled at every place. The simulation is the same as in the 3D view.
+//
+// Bodies are drawn in the coordinates of the present doors, so a thing is cut where it really crosses a door, also at a bulging one.
+const Flat = (cv, W, view) => {
+  const { add, sc, lab } = Field,
+    no = v => Math.hypot(...v),
+    pen = cv.getContext('2d'),
+    STEP = 0.34, // distance between the arrows
+    heat = document.createElement('canvas'),
+    glow = heat.getContext('2d');
+  let P = [], // the places of the arrows, with the present pull g
+    key = '',
+    turn = 0,
+    nx = 0,
+    nz = 0;
+  // Colour for a pull of the size m. In the empty room it is 3.
+  const RAMP = [
+      [0, [15, 24, 32]],
+      [1.5, [24, 58, 78]],
+      [3, [38, 100, 105]],
+      [6, [150, 135, 62]],
+      [12, [218, 105, 38]],
+      [30, [240, 60, 40]]
+    ],
+    colour = m => {
+      let i = 1;
+      while (i < RAMP.length - 1 && m > RAMP[i][0]) i++;
+      const [a, A] = RAMP[i - 1],
+        [b, B] = RAMP[i],
+        f = Math.max(0, Math.min(1, (m - a) / (b - a)));
+      return A.map((v, k) => Math.round(v + (B[k] - v) * f));
+    };
+  const field = () => {
+    const [X, , Z] = W.ROOM,
+      k = [X, Z].join();
+    if (k != key) {
+      key = k;
+      nx = Math.floor((2 * X) / STEP);
+      nz = Math.floor((2 * Z) / STEP);
+      P = [];
+      for (let j = 0; j < nz; j++)
+        for (let i = 0; i < nx; i++) P.push({ x: [((i + 0.5) / nx) * 2 * X - X, 0.001, Z - ((j + 0.5) / nz) * 2 * Z] });
+      heat.width = nx;
+      heat.height = nz;
+    }
+    // moving portals change the field, and each picture brings a part of the places up to date
+    const parts = P.some(p => !p.g) ? 1 : 5;
+    turn = (turn + 1) % parts;
+    const due = P.filter((_, i) => i % parts == turn);
+    W.fieldsAt(due.map(p => p.x), W.fieldCut).forEach((q, i) => {
+      if (q.g.every(Number.isFinite)) due[i].g = q.g;
+      else due[i].g ||= W.G;
+    });
+    const I = glow.createImageData(nx, nz);
+    P.forEach((p, i) => I.data.set([...colour(no(p.g)), 255], 4 * i));
+    glow.putImageData(I, 0, 0);
+  };
+  const css = (c, a = 1) => `rgba(${c.map(v => Math.round(255 * Math.min(1, v))).join()},${a})`,
+    INK = ['#ff8a1f', '#4b9dff'];
+  // A way from x to y in pieces that end at the doors
+  const pieces = (x, y) => {
+    const L = [],
+      n = Math.max(2, Math.ceil(no(add(y, x, -1)) / 0.02));
+    let d = sc(add(y, x, -1), 1 / n),
+      a = x,
+      b = x;
+    for (let i = 0; i < n; i++) {
+      const c = add(b, d),
+        w = W.crossed(b, c);
+      if (w.length) {
+        L.push([a, b]);
+        a = W.along(w, c);
+        for (const k of w) d = W.passDir(k, d);
+        b = a;
+      } else b = c;
+    }
+    L.push([a, b]);
+    return L;
+  };
+  const draw = pointer => {
+    const [w, h] = view.size(),
+      r = Math.min(2, devicePixelRatio || 1);
+    if (cv.width != Math.round(w * r) || cv.height != Math.round(h * r)) {
+      cv.width = Math.round(w * r);
+      cv.height = Math.round(h * r);
+    }
+    pen.setTransform(r, 0, 0, r, 0, 0);
+    pen.fillStyle = '#0b1113';
+    pen.fillRect(0, 0, w, h);
+    const at = x => view.toScreen([x[0], 0, x[2]]),
+      [X, , Z] = W.ROOM,
+      [x0, y0] = at([-X, 0, Z]),
+      [x1, y1] = at([X, 0, -Z]),
+      s = (x1 - x0) / 2 / X;
+    if (view.arrows) {
+      field();
+      pen.imageSmoothingEnabled = true;
+      pen.imageSmoothingQuality = 'high';
+      pen.drawImage(heat, x0, y0, x1 - x0, y1 - y0);
+      pen.lineCap = 'round';
+      for (const p of P) {
+        const m = no(p.g),
+          [a, b] = at(p.x);
+        if (m < 0.05) {
+          pen.fillStyle = '#f4eedd90';
+          pen.fillRect(a - 1, b - 1, 2, 2);
+          continue;
+        }
+        const l = 0.86 * STEP * s * (m / (m + 1.6)),
+          u = p.g[0] / m,
+          v = -p.g[2] / m,
+          q = Math.min(5, 0.4 * l);
+        pen.strokeStyle = '#f4eeddc0';
+        pen.lineWidth = 1.3;
+        pen.beginPath();
+        pen.moveTo(a - (u * l) / 2, b - (v * l) / 2);
+        const ex = a + (u * l) / 2,
+          ey = b + (v * l) / 2;
+        pen.lineTo(ex, ey);
+        pen.moveTo(ex - q * (u - 0.6 * v), ey - q * (v + 0.6 * u));
+        pen.lineTo(ex, ey);
+        pen.lineTo(ex - q * (u + 0.6 * v), ey - q * (v - 0.6 * u));
+        pen.stroke();
+      }
+    } else {
+      pen.fillStyle = '#17333a';
+      pen.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    pen.strokeStyle = '#a9b0ac';
+    pen.lineWidth = 2;
+    pen.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    // trails
+    for (const b of W.balls) {
+      if ((b.part && !b.lead) || !view.trail) continue;
+      const L = [...b.trail, { x: b.x, w: b.pend, t: W.t }];
+      for (let i = 1; i < L.length; i++) {
+        const f = 1 - (W.t - L[i].t) / b.tail;
+        if (L[i].w.length || f <= 0) continue;
+        pen.strokeStyle = css(view.HUE[b.hue], 0.5 * f);
+        pen.lineWidth = Math.max(1, b.r * s);
+        pen.beginPath();
+        pen.moveTo(...at(L[i - 1].x));
+        pen.lineTo(...at(L[i].x));
+        pen.stroke();
+      }
+    }
+    // things in front of or behind the slice are fainter
+    const show = y => 1 - 0.65 * Math.min(1, Math.abs(y) / 2.5),
+      rod = (x, y, r, c) => {
+        for (const [a, b] of pieces(x, y)) {
+          pen.strokeStyle = css(c, show((a[1] + b[1]) / 2));
+          pen.lineWidth = Math.max(1.5, 2 * r * s);
+          pen.beginPath();
+          pen.moveTo(...at(a));
+          pen.lineTo(...at(b));
+          pen.stroke();
+        }
+      },
+      ball = (x, r, c) => {
+        pen.fillStyle = css(c, show(x[1]));
+        pen.beginPath();
+        pen.arc(...at(x).slice(0, 2), Math.max(1, r * s), 0, 7);
+        pen.fill();
+      };
+    pen.lineCap = 'round';
+    for (const B of W.bars) rod(B.a, B.b, B.r, view.HUE[B.hue]);
+    for (const H of W.wheels) for (const e of W.paddles(H)) rod(H.c, add(H.c, e, H.R), H.r, view.HUE[1]);
+    for (const E of W.emitters) if (E.nozzle) rod(E.at, add(E.at, E.dir, 0.16), 0.12, [0.5, 0.55, 0.57]);
+    for (const l of W.links) if (l.show) rod(l.a.x, W.seen(l.w, l.b.x), l.r * l.a.size, view.HUE[l.hue]);
+    for (const b of W.balls) ball(b.x, b.r * b.size, view.HUE[b.hue]);
+    // the arm of a swinging portal
+    for (const G of W.mouths) {
+      const L = W.PATHS[G.motion.prog]?.arm;
+      if (L) rod(add(G.T.c, [0, 0, -L]), G.c, 0.045, view.HUE[1]);
+    }
+    // the portals: the ring as seen from the front, and the cut of the slice through the opening
+    W.mouths.forEach((G, k) => {
+      const ring = Array.from({ length: 49 }, (_, i) => at(lab(G, [Math.cos((i * Math.PI) / 24), Math.sin((i * Math.PI) / 24), 0])));
+      pen.strokeStyle = INK[k];
+      pen.lineWidth = 2;
+      pen.globalAlpha = 0.55;
+      pen.beginPath();
+      ring.forEach((p, i) => (i ? pen.lineTo(p[0], p[1]) : pen.moveTo(p[0], p[1])));
+      pen.stroke();
+      pen.globalAlpha = 1;
+      // the two places where the slice meets the ring
+      const u = [G.Q[3], G.Q[4], G.Q[5]], // the part of each axis of the portal across the slice
+        A = Math.hypot(u[0], u[1]),
+        c = -G.c[1] / (A || 1);
+      if (A < 0.2 || Math.abs(c) >= 1) return;
+      const f = Math.atan2(u[1], u[0]),
+        e = Math.acos(c),
+        ends = [f - e, f + e].map(t => [Math.cos(t), Math.sin(t)]),
+        L = [];
+      // the opening is a cap over the disc: its height at the distance r from the middle
+      for (let i = 0; i <= 40; i++) {
+        const q = i / 40;
+        let y = [ends[0][0] + (ends[1][0] - ends[0][0]) * q, ends[0][1] + (ends[1][1] - ends[0][1]) * q],
+          z = 0;
+        const t = Math.sin(W.cut),
+          o = Math.cos(W.cut),
+          rr = y[0] ** 2 + y[1] ** 2;
+        // t (rr + z^2 - 1) = 2 o z on the side away from the angle
+        if (Math.abs(t) > 1e-6) z = (o - Math.sqrt(Math.max(0, o * o + t * t * (1 - rr)))) / t;
+        L.push(at(lab(G, [...y, z])));
+      }
+      pen.lineWidth = 4;
+      pen.beginPath();
+      L.forEach((p, i) => (i ? pen.lineTo(p[0], p[1]) : pen.moveTo(p[0], p[1])));
+      pen.stroke();
+      pen.fillStyle = INK[k];
+      for (const p of [L[0], L.at(-1)]) {
+        pen.beginPath();
+        pen.arc(p[0], p[1], Math.max(4, 0.065 * s), 0, 7);
+        pen.fill();
+      }
+    });
+    // the pull under the pointer
+    if (view.arrows && pointer) {
+      const x = [((pointer[0] - x0) / (x1 - x0)) * 2 * X - X, 0.001, Z - ((pointer[1] - y0) / (y1 - y0)) * 2 * Z];
+      if (Math.abs(x[0]) < X && Math.abs(x[2]) < Z) {
+        const g = no(W.fieldsAt([x], W.fieldCut)[0].g);
+        if (Number.isFinite(g)) {
+          pen.font = '600 13px Inter, system-ui, sans-serif';
+          pen.textAlign = 'left';
+          pen.lineWidth = 4;
+          pen.strokeStyle = '#0d1315d0';
+          const t = 'acceleration ' + (g > 99 ? '> 99' : g.toFixed(1));
+          pen.strokeText(t, pointer[0] + 14, pointer[1] - 10);
+          pen.fillStyle = '#fff';
+          pen.fillText(t, pointer[0] + 14, pointer[1] - 10);
+        }
+      }
+    }
+  };
+  return draw;
 };
 
 // Space as a sheet: a flat slice of the room through both portals, glued together at the portals. sheet.json holds the
@@ -11416,9 +11689,12 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     time.past.length = 0;
     time.at = -1;
     setup = W.save();
+    const plane = view.plane;
+    view.flatten(false);
     view.lens = s.lens || 1;
     home(s);
     if (s.eye) Object.assign(cam, structuredClone(s.eye));
+    if (plane) view.flatten(true);
     view.settle();
     now = 0;
     view.wake();
@@ -11681,6 +11957,13 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
   };
   // Throws the toy in hand towards a point of the screen, or puts it there if it is one that stays.
   const throwAt = (X, Y) => {
+    if (view.plane && !THINGS[tune.kind].place) {
+      // in the flat view a thing appears at the place of the click, at rest
+      const [o, d] = view.ray(X, Y),
+        x = add(o, d, -o[1] / d[1]);
+      if ([0, 2].every(i => Math.abs(x[i]) < W.ROOM[i])) launch(x, [0, 0, 0]);
+      return;
+    }
     const h = view.pick(X, Y, 0),
       [, d] = view.ray(X, Y),
       x = muzzle(d);
@@ -12398,6 +12681,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
   // Camera.
   // A drag over the whole height of the picture is a full turn.
   const circle = (dx, dy) => {
+    if (view.plane) return pan(dx, dy);
     const k = TAU / view.size()[1];
     view.turn(-dx * k, dy * k);
   };
@@ -13553,7 +13837,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     toast(ok ? 'Saved as “My room ' + n + '”.' : 'This browser does not allow saving. Your room stays in the list until you close the page.');
   };
   const pack = async () => {
-    const s = JSON.stringify({ eye: eye(), lens: view.lens, data: trim(W.save()) });
+    const s = JSON.stringify({ eye: view.plane ? undefined : eye(), lens: view.plane ? 1 : view.lens, data: trim(W.save()) });
     try {
       const z = new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw')));
       const b = new Uint8Array(await z.arrayBuffer());
@@ -13735,6 +14019,23 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       openLib(false);
       go(LIB.find(s => s.id == b.dataset.scene));
     };
+  // The switch between the flat view and the room
+  view.flat = (draw => () => draw(touchy ? null : hover && [hover.X, hover.Y]))(Flat($('flat'), W, view));
+  const dims = on => {
+    view.flatten(on);
+    leave();
+    glide = null;
+    $('flat').hidden = !on;
+    [...$('dims').children].forEach((b, i) => b.setAttribute('aria-pressed', !i == on));
+    $('hint').textContent = on
+      ? (touchy ? 'Tap' : 'Click') + ' a place to drop a thing there. Drag a ring to move its portal. The arrows and colours show the acceleration.'
+      : (touchy ? 'Tap' : 'Click') + ' a place to throw a ball there. Drag a ring to move its portal. Drag empty space to turn the view.';
+    view.wake();
+  };
+  [...$('dims').children].forEach((b, i) => {
+    b.onclick = () => dims(!i);
+    b.setAttribute('aria-pressed', !!i);
+  });
   $('sheets').append(icon('sheet'), 'Sheet');
   $('sheets').onclick = () => openSheet(true);
   $('sheet').querySelector('.out').append(icon('close'));
@@ -13898,7 +14199,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       }
       if (edited && t - kept > 5000) {
         kept = t;
-        write('last', { say: '', eye: eye(), lens: view.lens, data: trim(W.save()) });
+        write('last', { say: '', eye: view.plane ? undefined : eye(), lens: view.plane ? 1 : view.lens, data: trim(W.save()) });
         write('seen', 1);
       }
       // lower or raise the sharpness of the picture with the time left for drawing
@@ -13962,6 +14263,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       openLib,
       sheet,
       openSheet,
+      dims,
       show,
       select,
       run(T, h = 1 / 60) {

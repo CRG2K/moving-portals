@@ -28,6 +28,7 @@ parts = {
     'WORLD': script('world.js'),
     'SCENES': script('scenes.js'),
     'VIEW': script('view.js'),
+    'FLAT': script('flat.js'),
     'SHEET': script('sheet.js'),
     'SHEETDATA': read('sheet.json').rstrip()[:-1] + ', "turn": ' + read('turning.json') + '}',
     'THUMBS': read('thumbs.json'),

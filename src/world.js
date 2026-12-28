@@ -135,6 +135,8 @@ const World = (fields, core) => {
   W.along = (w, x) => along(W.mouths, w, x);
   // Doors crossed by the straight way from x0 to x1 in room coordinates, while the mouths move from g0 to their present places.
   W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.fieldCut, W.fieldCut);
+  // The same for the coordinates of the present doors
+  W.crossed = (x0, x1) => doors(x0, x1, W.mouths, W.mouths, W.cut, W.cut);
   // The walls and everything else that is fixed in the room is given in room coordinates, where the doors are the flattest ones
   // (angle W.fieldCut). Bodies are given in the coordinates that belong to the present doors (angle W.cut). The two differ only
   // for places between the flattest door and the present one. `into` lists the doors that lead from the room coordinates x to

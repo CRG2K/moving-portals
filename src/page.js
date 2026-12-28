@@ -241,9 +241,12 @@
     time.past.length = 0;
     time.at = -1;
     setup = W.save();
+    const plane = view.plane;
+    view.flatten(false);
     view.lens = s.lens || 1;
     home(s);
     if (s.eye) Object.assign(cam, structuredClone(s.eye));
+    if (plane) view.flatten(true);
     view.settle();
     now = 0;
     view.wake();
@@ -506,6 +509,13 @@
   };
   // Throws the toy in hand towards a point of the screen, or puts it there if it is one that stays.
   const throwAt = (X, Y) => {
+    if (view.plane && !THINGS[tune.kind].place) {
+      // in the flat view a thing appears at the place of the click, at rest
+      const [o, d] = view.ray(X, Y),
+        x = add(o, d, -o[1] / d[1]);
+      if ([0, 2].every(i => Math.abs(x[i]) < W.ROOM[i])) launch(x, [0, 0, 0]);
+      return;
+    }
     const h = view.pick(X, Y, 0),
       [, d] = view.ray(X, Y),
       x = muzzle(d);
@@ -1223,6 +1233,7 @@
   // Camera.
   // A drag over the whole height of the picture is a full turn.
   const circle = (dx, dy) => {
+    if (view.plane) return pan(dx, dy);
     const k = TAU / view.size()[1];
     view.turn(-dx * k, dy * k);
   };
@@ -2378,7 +2389,7 @@
     toast(ok ? 'Saved as “My room ' + n + '”.' : 'This browser does not allow saving. Your room stays in the list until you close the page.');
   };
   const pack = async () => {
-    const s = JSON.stringify({ eye: eye(), lens: view.lens, data: trim(W.save()) });
+    const s = JSON.stringify({ eye: view.plane ? undefined : eye(), lens: view.plane ? 1 : view.lens, data: trim(W.save()) });
     try {
       const z = new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('deflate-raw')));
       const b = new Uint8Array(await z.arrayBuffer());
@@ -2560,6 +2571,23 @@
       openLib(false);
       go(LIB.find(s => s.id == b.dataset.scene));
     };
+  // The switch between the flat view and the room
+  view.flat = (draw => () => draw(touchy ? null : hover && [hover.X, hover.Y]))(Flat($('flat'), W, view));
+  const dims = on => {
+    view.flatten(on);
+    leave();
+    glide = null;
+    $('flat').hidden = !on;
+    [...$('dims').children].forEach((b, i) => b.setAttribute('aria-pressed', !i == on));
+    $('hint').textContent = on
+      ? (touchy ? 'Tap' : 'Click') + ' a place to drop a thing there. Drag a ring to move its portal. The arrows and colours show the acceleration.'
+      : (touchy ? 'Tap' : 'Click') + ' a place to throw a ball there. Drag a ring to move its portal. Drag empty space to turn the view.';
+    view.wake();
+  };
+  [...$('dims').children].forEach((b, i) => {
+    b.onclick = () => dims(!i);
+    b.setAttribute('aria-pressed', !!i);
+  });
   $('sheets').append(icon('sheet'), 'Sheet');
   $('sheets').onclick = () => openSheet(true);
   $('sheet').querySelector('.out').append(icon('close'));
@@ -2723,7 +2751,7 @@
       }
       if (edited && t - kept > 5000) {
         kept = t;
-        write('last', { say: '', eye: eye(), lens: view.lens, data: trim(W.save()) });
+        write('last', { say: '', eye: view.plane ? undefined : eye(), lens: view.plane ? 1 : view.lens, data: trim(W.save()) });
         write('seen', 1);
       }
       // lower or raise the sharpness of the picture with the time left for drawing
@@ -2787,6 +2815,7 @@
       openLib,
       sheet,
       openSheet,
+      dims,
       show,
       select,
       run(T, h = 1 / 60) {
