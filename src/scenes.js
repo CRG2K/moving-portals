@@ -24,13 +24,13 @@ const PATHS = (() => {
       const t = mod(p, 4.4);
       return { c: [0, 0, -depth * (t < 1 ? 0 : t < 2 ? smooth(t - 1) : t < 2.9 ? 1 : 1 - smooth((t - 2.9) / 1.1))] };
     },
-    stop: p => ({ c: [0, 0, stroke(mod(p, 5), 1.7, 2.6, 0.12, 5, 1.6)] }),
-    slam: p => ({ c: [0, 0, stroke(mod(p, 5), 7, 5.95, 0.4, 5, 1.6)] }),
+    stop: p => ({ c: [0, 0, stroke(mod(p, 4.4), 1.7, 2.6, 0.12, 4.4, 1.6)] }),
+    slam: p => ({ c: [0, 0, stroke(mod(p, 3.3), 7, 5.95, 0.4, 3.3, 1.6)] }),
     // turns on an arm around an axle ARM below, at one radian per second
     arm: Object.assign(p => ({ c: [ARM * Math.sin(p), 0, ARM * (Math.cos(p) - 1)], R: rot([0, 1, 0], p) }), {
       arm: ARM
     }),
-    side: p => ({ c: [stroke(mod(p, 4.6), 1.4, 1.68, 0.4, 4.6, 1.6), 0, 0] }),
+    side: p => ({ c: [stroke(mod(p, 3.6), 1.4, 1.68, 0.4, 3.6, 1.6), 0, 0] }),
     shake: p => ({ c: [0.55 * Math.sin(4 * p), 0, 0.3 * Math.sin(2.3 * p)] })
   };
 })();
@@ -98,7 +98,7 @@ const SCENES = () => {
     W.setMouth(1, [0, 0, -2.4], rot([0, 1, 0], PI / 4));
     W.move(0, { prog: 'slam', pace });
     W.pedestal([-2.6, 0], top); // every corner of the block lies between four balls
-    W.addEmitter({ sync: true, every: 5, off: 0, start: true, clear: true, list: [{ kind: 'cube', x: [-2.6, 0, top + 0.363], hue: 2 }] });
+    W.addEmitter({ sync: true, every: 3.3, off: 0, start: true, clear: true, list: [{ kind: 'cube', x: [-2.6, 0, top + 0.363], hue: 2 }] });
   };
   // The scenes in the order of the menu.
   scene(
@@ -154,7 +154,7 @@ const SCENES = () => {
       [0, 0, 0],
       [-0.45, -0.27, -0.45]
     ].map(([x, y, z], i) => ({ kind: 'cube', x: [x - 1.12, y, z - 1.5], hue: i, size: 0.8, wait: 0.55 }));
-    W.addEmitter({ sync: true, every: 5, off: 0.05, start: true, clear: true, list, shape });
+    W.addEmitter({ sync: true, every: 4.4, off: 0.05, start: true, clear: true, list, shape });
   };
   scene(
     'Paradoxes',
@@ -175,7 +175,7 @@ const SCENES = () => {
       W.setMouth(1, [1.12, 0, -1.9], TWIST);
       W.move(0, { prog: 'stop' });
       const cube = { kind: 'cube', x: [-1.12, 0, 0], hue: 1, Q: rot([0, 0, 1], 0.5), wait: 0.55 };
-      W.addEmitter({ sync: true, every: 5, off: 0.05, start: true, clear: true, list: [cube] });
+      W.addEmitter({ sync: true, every: 4.4, off: 0.05, start: true, clear: true, list: [cube] });
     },
     { look: [0, 0, -0.3], percent: 1.7 }
   );
@@ -189,7 +189,7 @@ const SCENES = () => {
       W.setMouth(1, [1.75, 0, -2.6], DOWN);
       W.move(0, { prog: 'side' });
       const cube = { kind: 'cube', x: [-1.45, 0, -0.9], hue: 1, size: 0.9 };
-      W.addEmitter({ sync: true, every: 4.6, off: 0, start: true, clear: true, list: [cube] });
+      W.addEmitter({ sync: true, every: 3.6, off: 0, start: true, clear: true, list: [cube] });
     },
     { view: [0.32, 0.4, 1.1], look: [0, 0, -0.7] }
   );

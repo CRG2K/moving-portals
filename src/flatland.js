@@ -31,7 +31,7 @@ const Flatland = (cv, P) => {
       if (u > 0) return [0, -d * (1 - u * u * u * (10 - 15 * u + 6 * u * u)) + v * back * u * u * u * (4 - 7 * u + 3 * u * u)];
       return [0, -v * min(t, d / v - b / 2) - v * b * (q - q * q * q * (1 - q / 2))];
     },
-    PATHS = { slam: stroke(7, 5.95, 0.4, 5, 1.6), halt: stroke(2, 3.04, 0.1, 6, 1.6) };
+    PATHS = { slam: stroke(7, 5.95, 0.4, 3.3, 1.6), halt: stroke(2, 3.04, 0.1, 4.4, 1.6) };
   const mouth = (c, turn = 0) => ({ c: c.slice(), e: rot(turn), V: [0, 0], a: [0, 0], home: c.slice(), path: null, pace: 1, p: 0, r: 1, on: true, held: false });
   const goal = (g, d = 0) => (g.path ? add(g.home, PATHS[g.path]((g.p + d) * g.pace)) : g.home);
   const moveMouth = (g, h) => {
@@ -569,7 +569,7 @@ const Flatland = (cv, P) => {
       F.g[0].path = 'slam';
       F.g[0].pace = pace;
       column(x, 0.4, -1.9);
-      F.sources = [{ id: 'a', every: 5, lead: 0, kind: 'cube', x: [x, -1.599], keep: 1 }];
+      F.sources = [{ id: 'a', every: 3.3, lead: 0, kind: 'cube', x: [x, -1.599], keep: 1 }];
     };
   F.scenes = [
     { id: 'fast', name: 'Fast portal', say: 'The orange portal slams down over a block on a pedestal. The block flies out of the blue portal.', set: pedestal(-2.6, 1) },
@@ -583,7 +583,7 @@ const Flatland = (cv, P) => {
         F.G = [0, 0];
         F.g = [mouth([-2.2, 1.6], UP), mouth([2, -2.2], UP)];
         F.g[0].path = 'halt';
-        F.sources = [{ id: 'a', every: 6, lead: 0, kind: 'cube', x: [-2.2, 1.6 - 2.7], keep: 1 }];
+        F.sources = [{ id: 'a', every: 4.4, lead: 0, kind: 'cube', x: [-2.2, 1.6 - 2.7], keep: 1 }];
       }
     },
     {
