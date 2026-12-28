@@ -130,7 +130,9 @@ const World = (fields, core) => {
   W.seen = (w, x) => seen(W.mouths, w, x);
   W.along = (w, x) => along(W.mouths, w, x);
   // Doors crossed by the straight way from x0 to x1, while the mouths move from g0 to their present places.
-  W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.cut, W.cut);
+  W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.fieldCut, W.fieldCut);
+  // The doors that lead from the place x of a body to its place with the flattest doors
+  W.out = x => doors(x, x, W.mouths, W.mouths, W.cut, W.fieldCut);
   // Maps a point or a direction through the door k.
   W.pass = (k, x) => thru(W.mouths, k, x);
   W.passDir = (k, u) => mv(W.mouths[k ^ 1].Q, tv(W.mouths[k].Q, u));

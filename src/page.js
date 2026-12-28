@@ -2758,7 +2758,9 @@
         frame(t);
       });
     cv.addEventListener('webglcontextlost', e => e.preventDefault());
+    let losses = 0;
     cv.addEventListener('webglcontextrestored', () => {
+      if (++losses > 2) return fail('The graphics of this browser stopped several times. Please reload the page or try another browser.');
       view.start();
       run();
     });

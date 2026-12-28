@@ -33,8 +33,6 @@ details{border-top:1px solid var(--line)}details:first-of-type{border-top:0}summ
 .things{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:4px}.things button{height:66px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;line-height:14px;touch-action:none}.things button svg{width:30px;height:30px}.things button[aria-pressed=true]{background:var(--raised);color:var(--mark)}.things button:active{background:#ffffff1f}
 #ghost{position:fixed;width:44px;height:44px;margin:-60px 0 0 -22px;pointer-events:none;color:var(--mark)}#ghost svg{width:44px;height:44px}
 #menu{position:fixed;background:var(--panel);border-radius:12px;padding:6px;min-width:190px;box-shadow:0 4px 24px #0008}#menu button{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 12px;border-radius:8px;text-align:left;white-space:nowrap}#menu button svg{width:20px;height:20px}#menu button:hover,#menu button:active{background:#ffffff1f}
-#stick{position:fixed;left:20px;bottom:calc(92px + var(--b));width:120px;height:120px;border-radius:50%;background:#12181a99;border:2px solid var(--line);touch-action:none}#stick i{position:absolute;left:35px;top:35px;width:46px;height:46px;border-radius:50%;background:var(--text);opacity:.9}
-#lift{position:fixed;left:152px;bottom:calc(92px + var(--b));display:grid;gap:8px}#lift button{width:52px;height:52px;border-radius:14px;background:#12181a99;border:2px solid var(--line);display:grid;place-items:center;touch-action:none}
 #leave{position:fixed;left:50%;transform:translateX(-50%);top:calc(60px + var(--t));height:44px;padding:0 18px;border-radius:22px;background:var(--mark);color:#12181a;font-weight:650}
 #lib{position:fixed;inset:0;background:#12181a;overflow-y:auto;overscroll-behavior:contain;z-index:5}#lbar{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:calc(6px + var(--t)) 6px 6px 16px;background:#12181a}#lbar h1{margin:0;font-size:20px}
 #list{max-width:1080px;margin:0 auto;padding:0 16px calc(28px + var(--b))}#list h2{margin:20px 0 10px;font-size:16px;font-weight:650;color:var(--dim)}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 12px}
@@ -62,8 +60,8 @@ h3{margin:14px 0 0;font-size:15px;font-weight:650;color:var(--text)}h3:first-chi
 .pc{display:block}.phone{display:none!important}body{font-size:14px;line-height:19px}.ico{width:40px;height:40px;border-radius:10px}#top{padding:10px 12px 0}#scenes{height:40px;font-size:17px}#say{left:20px;top:56px}
 #bar{left:50%;right:auto;transform:translateX(-50%);bottom:14px;height:56px;gap:2px;transition:transform .2s}#bar button{height:48px}
 #panel{left:auto;right:12px;top:62px;bottom:auto;width:304px;max-height:calc(100vh - 90px)}.row input[type=range]{height:22px}.row input[type=range]::-webkit-slider-thumb{width:16px;height:16px;margin-top:-7px}.tog{min-height:36px}.set button{min-height:34px}summary{height:42px;font-size:15px}
-#shelf{display:block;position:fixed;left:12px;top:50%;transform:translateY(-50%);background:var(--panel);border-radius:14px;padding:6px;width:80px}#shelf .things{grid-template-columns:1fr;gap:2px}#shelf .things button{height:50px;font-size:11px;line-height:13px;gap:1px}#shelf .things button svg{width:24px;height:24px}#hint br{display:none}#strip{left:50%;right:auto;transform:translateX(-50%);width:360px;bottom:82px}#hint{bottom:82px;white-space:nowrap}#toast{top:64px}#leave{top:10px;height:40px}#menu button{height:36px}button:hover{color:#fff}.things button:hover,.ico:hover,#bar button:hover{background:#ffffff14}.set button:hover{background:#ffffff24}.set button[aria-pressed=true]:hover,.ico[aria-pressed=true]:hover{background:var(--mark);color:#12181a}}
-@media (max-height:499px){#bar{left:auto;right:auto;left:8px;top:calc(56px + var(--t));bottom:8px;height:auto;width:60px;flex-direction:column;padding:4px 0}#bar button{height:44px}#bar button span{font-size:10px;line-height:11px}#panel{left:auto;right:8px;width:290px;top:calc(56px + var(--t));bottom:auto;max-height:calc(100% - 64px - var(--t))}#strip{left:76px;right:8px;bottom:8px}#say{left:80px;right:300px;top:calc(50px + var(--t))}#hint{bottom:16px}#stick{left:80px;bottom:12px}#lift{left:212px;bottom:12px}}
+#shelf{display:block;position:fixed;left:12px;top:50%;transform:translateY(-50%);background:var(--panel);border-radius:14px;padding:6px;width:80px}#shelf .things{grid-template-columns:1fr;gap:2px}#shelf .things button{height:50px;font-size:11px;line-height:13px;gap:1px}#shelf .things button svg{width:24px;height:24px}#hint br{display:none}#strip{left:50%;right:auto;transform:translateX(-50%);width:360px;bottom:82px}#hint{bottom:82px;max-width:calc(100% - 216px);text-wrap:balance}#toast{top:64px}#leave{top:10px;height:40px}#menu button{height:36px}button:hover{color:#fff}.things button:hover,.ico:hover,#bar button:hover{background:#ffffff14}.set button:hover{background:#ffffff24}.set button[aria-pressed=true]:hover,.ico[aria-pressed=true]:hover{background:var(--mark);color:#12181a}}
+@media (max-height:499px){#bar{left:auto;right:auto;left:8px;top:calc(56px + var(--t));bottom:8px;height:auto;width:60px;flex-direction:column;padding:4px 0}#bar button{height:44px}#bar button span{font-size:10px;line-height:11px}#panel{left:auto;right:8px;width:290px;top:calc(56px + var(--t));bottom:auto;max-height:calc(100% - 64px - var(--t))}#strip{left:76px;right:8px;bottom:8px}#say{left:80px;right:300px;top:calc(50px + var(--t))}#hint{bottom:16px}}
 @media (min-width:900px) and (min-height:500px) and (max-height:720px){#say{left:104px}}
 @media (min-width:900px) and (min-height:500px){#lbar{max-width:1080px;margin:0 auto}}
 #tabs{flex:1;display:flex;margin-left:-10px}#tabs button{height:44px;padding:0 10px;font-size:15px;font-weight:600;color:var(--dim);position:relative}#tabs button[aria-selected=true]{color:var(--text)}#tabs button[aria-selected=true]::after{content:"";position:absolute;left:10px;right:10px;bottom:5px;height:2px;border-radius:1px;background:var(--mark)}
@@ -78,11 +76,11 @@ h3{margin:14px 0 0;font-size:15px;font-weight:650;color:var(--text)}h3:first-chi
 .read{position:fixed;inset:0;background:#12181a;overflow-y:auto;overscroll-behavior:contain;z-index:5;touch-action:pan-y;-webkit-user-select:text;user-select:text}.read .cap{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;max-width:712px;margin:0 auto;padding:calc(6px + var(--t)) 6px 6px 16px;background:#12181a}.read h1{margin:0;font-size:20px;line-height:26px}
 .read article{max-width:712px;margin:0 auto;padding:4px 16px calc(48px + var(--b));font-size:16px;line-height:25px;font-weight:450}.read h2{margin:34px 0 8px;font-size:20px;line-height:26px;font-weight:650}.read h3{margin:24px 0 6px;font-size:16px;line-height:22px}.read p{margin:0 0 14px}.read ul,.read ol{margin:0 0 14px;padding-left:24px}.read li{margin:0 0 6px}.read a{color:var(--mark);overflow-wrap:anywhere}.read code{font:14px/20px ui-monospace,Menlo,monospace;background:var(--raised);border-radius:5px;padding:1px 5px}
 .read article svg{display:inline-block;width:auto;height:auto;fill:currentColor;stroke:none;max-width:none}.eq{overflow-x:auto;padding:6px 0 18px;text-align:center;touch-action:pan-x pan-y}.read img{display:block;width:100%;border-radius:12px;margin:4px 0}.read .wide{overflow-x:auto;touch-action:pan-x pan-y}.read table{border-collapse:collapse;font-size:14px;line-height:20px;margin:0 0 14px}.read td,.read th{text-align:left;vertical-align:top;padding:8px 16px 8px 0;border-bottom:1px solid var(--line)}.read article button{color:var(--mark);text-decoration:underline;text-underline-offset:3px;touch-action:pan-y}
-</style></head><body><canvas id="c" tabindex="0" aria-label="A room with two portals. Drag to look around, tap to throw a ball, or hold to open a menu."></canvas><canvas id="g" aria-hidden="true"></canvas>
+</style></head><body><canvas id="c" tabindex="0" aria-label="A room with two portals. Drag to turn the view, tap to throw a ball, or hold to open a menu."></canvas><canvas id="g" aria-hidden="true"></canvas>
 <header id="top"><button id="scenes" aria-label="Scenes"></button><button class="ico" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" hidden></button><button class="ico" id="redo" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" hidden></button><button id="sheets" title="Show space as a glued sheet"></button><button class="ico pc" id="help" aria-label="Mouse and keys" title="Mouse and keys"></button></header>
 <p id="say"></p><div id="toast" role="status"></div><p id="hint"></p><p id="msg"></p>
 <div id="shelf"></div>
-<div id="stick" hidden><i></i></div><div id="lift" hidden><button id="up" aria-label="Up"></button><button id="down" aria-label="Down"></button></div><button id="leave" hidden></button>
+<button id="leave" hidden>Stop following</button>
 <div id="strip" hidden></div>
 <aside id="panel" hidden><div id="phead"><i></i><h2></h2><div id="tabs" role="tablist" hidden></div><button id="halt" hidden>Stop</button><button class="ico" id="pfold" aria-label="All settings"></button><button class="ico" id="pclose" aria-label="Close"></button></div><div id="pbody"></div></aside>
 <div id="bar"><button id="toys" class="phone"></button><button id="again"></button><button id="play"></button><button id="arrows" title="Show which way things fall (G)"></button><button id="tinker"></button></div>
@@ -489,7 +487,7 @@ vec3 wall(vec3 p, out vec3 n) {
   float m = max(a.x, max(a.y, a.z));
   vec3 e = room - abs(p);
   if (a.z == m) {
-    n = vec3(0, 0, -sign(p.z));
+    n = vec3(0., 0., -sign(p.z));
     if (p.z < 0.) {
       c = vec3(.40, .33, .29);
       float r = length(p.xy);
@@ -502,7 +500,7 @@ vec3 wall(vec3 p, out vec3 n) {
       c = mix(vec3(1.35, 1.25, 1.02), c, edge(r));
     }
   } else if (a.y == m) {
-    n = vec3(0, -sign(p.y), 0);
+    n = vec3(0., -sign(p.y), 0.);
     if (p.y > 0.) {
       c = vec3(.075, .165, .185);
       float r = length(p.xz - vec2(-1.35, 1.75)) - .95;
@@ -516,7 +514,7 @@ vec3 wall(vec3 p, out vec3 n) {
       c = mix(vec3(.70, .33, .36), c, edge(r));
     }
   } else {
-    n = vec3(-sign(p.x), 0, 0);
+    n = vec3(-sign(p.x), 0., 0.);
     if (p.x < 0.) {
       c = vec3(.52, .19, .10);
       float r = p.z > -.3 ? length(vec2(p.y + 1.1, p.z + .3)) - .6
@@ -601,7 +599,7 @@ void main() {
     }
 #ifndef PLAIN
     else {
-      vec3 e = d, up = vec3(0, 0, 1), lamp = sun;
+      vec3 e = d, up = vec3(0., 0., 1.), lamp = sun;
       if (m == 5) {
         // every body has one direction of light for all its copies
         lamp = T(which, 5).xyz;
@@ -638,7 +636,7 @@ void main() {
   end = floatBitsToUint(run);
   c = max(veil + clear * c, 0.);
   c *= .82;
-  O = vec4(pow(c / (1. + .12 * c), vec3(.62)), 1);
+  O = vec4(pow(c / (1. + .12 * c), vec3(.62)), 1.);
 }
 #endif
 </script><script id="lv" type="x-shader">#version 300 es
@@ -6376,7 +6374,9 @@ const World = (fields, core) => {
   W.seen = (w, x) => seen(W.mouths, w, x);
   W.along = (w, x) => along(W.mouths, w, x);
   // Doors crossed by the straight way from x0 to x1, while the mouths move from g0 to their present places.
-  W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.cut, W.cut);
+  W.cross = (x0, x1, g0 = W.mouths) => doors(x0, x1, g0, W.mouths, W.fieldCut, W.fieldCut);
+  // The doors that lead from the place x of a body to its place with the flattest doors
+  W.out = x => doors(x, x, W.mouths, W.mouths, W.cut, W.fieldCut);
   // Maps a point or a direction through the door k.
   W.pass = (k, x) => thru(W.mouths, k, x);
   W.passDir = (k, u) => mv(W.mouths[k ^ 1].Q, tv(W.mouths[k].Q, u));
@@ -8030,8 +8030,9 @@ const SCENES = () => {
 
 // The camera and the drawing. `view` holds everything the user can change about the picture.
 //
-// The camera is a point `at` with the axes R (right), U (up) and f (forwards) and turns around the point at distance
-// `dist` ahead of it. It passes through doors like any other body.
+// The camera stands in the room at `at`, with the axes R (right), U (up) and f (forwards), and circles around the point at the
+// distance `dist` ahead of it. The horizon is level. The openings of the portals do not move the camera. Only the flight through
+// a portal goes through them, and the camera can be tilted for a moment after that.
 const View = (cv, W, shaders, fail) => {
   const { dot, cr, add, sc, mv, tv, turn, rel, lab } = Field,
     no = v => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]),
@@ -8054,116 +8055,136 @@ const View = (cv, W, shaders, fail) => {
     look: null,
     W
   };
-  const cam = { at: [0, 0, 0], R: [1, 0, 0], U: [0, 0, 1], f: [0, 1, 0], dist: 8.7, ride: null, w: [] };
+  const cam = { at: [0, 0, 0], R: [1, 0, 0], U: [0, 0, 1], f: [0, 1, 0], dist: 8.7, ride: null, loose: false };
   view.cam = cam;
   view.HUE = HUE;
   // Camera.
-  const HOME = 8.7;
-  // Looks at the point c from the direction given by yaw and pitch.
-  const aim = (yaw, pit, zoom = 1, c = [0, 0, 0]) => {
-    const p = Math.cos(pit);
-    cam.f = [-Math.sin(yaw) * p, Math.cos(yaw) * p, -Math.sin(pit)];
+  const HOME = 8.7,
+    NEAR = 0.6, // smallest and largest distance from the point ahead
+    FAR = 30,
+    STEEP = 1.55, // largest angle up or down
+    bound = (v, a, b) => Math.max(a, Math.min(b, v)),
+    ahead = () => add(cam.at, cam.f, cam.dist);
+  // The present direction as angles: around the vertical, down from the horizon, and the tilt of the horizon.
+  const angles = () => {
+    const yaw = Math.abs(cam.f[2]) > 0.9999 ? Math.atan2(cam.R[1], cam.R[0]) : Math.atan2(-cam.f[0], cam.f[1]),
+      flat = [Math.cos(yaw), Math.sin(yaw), 0];
+    return {
+      yaw,
+      pitch: Math.asin(bound(-cam.f[2], -1, 1)),
+      roll: Math.atan2(dot(cr(flat, cam.R), cam.f), dot(flat, cam.R))
+    };
+  };
+  // Puts the camera at the distance `dist` from the point c, looking at c, and never below the floor.
+  const stand = (c, yaw, pitch, dist, roll = 0) => {
+    dist = bound(dist, NEAR, FAR);
+    pitch = Math.max(bound(pitch, -STEEP, STEEP), Math.asin(bound((0.15 - W.ROOM[2] - c[2]) / dist, -1, 1)));
+    const p = Math.cos(pitch);
+    cam.f = [-Math.sin(yaw) * p, Math.cos(yaw) * p, -Math.sin(pitch)];
     cam.R = [Math.cos(yaw), Math.sin(yaw), 0];
+    if (roll) cam.R = mv(turn(cam.f, roll), cam.R);
     cam.U = cr(cam.R, cam.f);
-    cam.dist = HOME * zoom;
-    cam.at = add(c, cam.f, -cam.dist);
-    cam.ride = null;
-    cam.w = [];
+    cam.dist = dist;
+    cam.at = add(c, cam.f, -dist);
   };
-  const square = () => {
-    cam.f = unit(cam.f);
-    cam.R = unit(add(cam.R, cam.f, -dot(cam.R, cam.f)));
-    cam.U = cr(cam.R, cam.f);
+  view.stand = stand;
+  view.ahead = ahead;
+  view.angles = angles;
+  view.home = (yaw, pitch, zoom = 1, c = [0, 0, 0]) => stand(c, yaw, pitch, HOME * zoom);
+  // Circles around the point ahead.
+  view.turn = (dx, dy) => {
+    const { yaw, pitch, roll } = angles();
+    stand(ahead(), yaw + dx, pitch + dy, cam.dist, roll);
   };
-  const rotate = Q => {
-    cam.f = mv(Q, cam.f);
-    cam.R = mv(Q, cam.R);
-    square();
+  // Changes the distance to the point ahead by the factor k.
+  view.zoom = k => {
+    const { yaw, pitch, roll } = angles();
+    stand(ahead(), yaw, pitch, cam.dist * k, roll);
   };
-  const heading = () => (Math.abs(cam.f[2]) > 0.995 ? Math.atan2(cam.R[1], cam.R[0]) : Math.atan2(-cam.f[0], cam.f[1]));
-  // Turns the direction of view. With `around` the camera moves on a sphere around the point ahead of it.
-  const look = (dx, dy, around) => {
-    const c = add(cam.at, cam.f, cam.dist),
-      up = cam.U[2] < -0.05 ? -1 : 1,
-      now = Math.asin(Math.max(-1, Math.min(1, -cam.f[2]))),
-      rolled = Math.abs(cam.R[2]) > 0.02;
-    rotate(turn([0, 0, up], dx));
-    const d = rolled ? dy : up * (Math.max(-1.5, Math.min(1.5, now + up * dy)) - now);
-    rotate(turn(cam.R, -d));
-    if (around) {
-      const z = cam.at[2],
-        low = 0.15 - W.ROOM[2];
-      cam.at = add(c, cam.f, -cam.dist);
-      // the camera does not sink through the floor
-      if (cam.at[2] < low && cam.at[2] < z && !rolled) {
-        rotate(turn(cam.R, d));
-        cam.at = add(c, cam.f, -cam.dist);
-      }
+  // Moves the point ahead across the screen, by the lengths x and y in the room. It stays in the room.
+  view.pan = (x, y) => {
+    const { yaw, pitch, roll } = angles(),
+      c = add(add(ahead(), cam.R, x), cam.U, y);
+    stand(c.map((v, i) => bound(v, -W.ROOM[i], W.ROOM[i])), yaw, pitch, cam.dist, roll);
+  };
+  // Turns the camera on the spot to the direction d.
+  view.face = d => {
+    const { roll } = angles();
+    stand(add(cam.at, d, cam.dist), Math.atan2(-d[0], d[1]), Math.asin(bound(-d[2], -1, 1)), cam.dist, roll);
+  };
+  // Chooses the point ahead again, as close to the present one as the room allows, without moving the camera. Returns false if
+  // the camera does not look into the room.
+  view.settle = () => {
+    let a = NEAR,
+      b = FAR;
+    for (let i = 0; i < 3; i++) {
+      const [s, t] = [-1, 1].map(e => (e * W.ROOM[i] - cam.at[i]) / (cam.f[i] || 1e-9));
+      a = Math.max(a, Math.min(s, t));
+      b = Math.min(b, Math.max(s, t));
     }
+    if (a < b) cam.dist = bound(cam.dist, a, b);
+    return a < b;
   };
-  // Moves the camera. Passing through a door turns it. Returns the doors passed.
-  const fly = (d, through = true) => {
-    const L = no(d),
-      n = Math.max(1, Math.ceil(L / 0.15)),
-      all = [];
-    let e = sc(d, 1 / n);
+  // Moves the camera by d and through the openings on its way, which turn it.
+  const fly = d => {
+    const n = Math.max(1, Math.ceil(no(d) / 0.15));
+    let e = sc(d, 1 / n),
+      passed = false;
     for (let i = 0; i < n; i++) {
       const x = add(cam.at, e),
-        w = through ? W.cross(cam.at, x) : [];
+        w = W.cross(cam.at, x);
       cam.at = x;
       for (const k of w) {
         enter(k);
         e = W.passDir(k, e);
-        all.push(k);
+        passed = true;
       }
     }
-    for (let i = 0; i < 3; i++) cam.at[i] = Math.max(-40, Math.min(40, cam.at[i]));
-    return all;
+    return passed;
   };
+  view.fly = fly;
   const enter = k => {
     cam.at = W.pass(k, cam.at);
-    cam.f = W.passDir(k, cam.f);
+    cam.f = unit(W.passDir(k, cam.f));
     cam.R = W.passDir(k, cam.R);
-    square();
-    if (cam.ride) W.endMoved(cam.w, k, true);
-    view.onpass?.(k);
+    cam.R = unit(add(cam.R, cam.f, -dot(cam.R, cam.f)));
+    cam.U = cr(cam.R, cam.f);
   };
-  // A mouth can also pass over the camera.
-  let before = null;
-  const swept = () => {
-    if (before) for (const k of W.cross(cam.at, cam.at, before)) enter(k);
-    before = W.mouths.map(g => ({ ...g, c: g.c.slice(), Q: g.Q.slice() }));
+  // Starts to follow the thing b at the distance `dist`.
+  let place = null, // where the thing was in the last picture
+    gap = null; // the way from the thing to the point ahead, which gets shorter and shorter
+  const placeOf = b => W.along(W.out(b.x), b.x);
+  view.ride = (b, dist) => {
+    place = placeOf(b);
+    cam.ride = b;
+    cam.loose = false;
+    cam.dist = dist;
+    gap = add(ahead(), place, -1);
   };
-  // Follows a ball at the distance `dist`, through doors as if on a string.
   const follow = dt => {
-    const b = cam.ride;
-    if (!b) return;
-    if (b.gone || !W.balls.includes(b)) {
-      cam.ride = null;
-      cam.w = [];
-      return;
-    }
-    const p = W.seen(cam.w, b.x);
-    fly(add(add(p, cam.f, -cam.dist), cam.at, -1));
+    const { yaw, pitch, roll } = angles(),
+      x = placeOf(cam.ride),
+      jump = add(place, x, -1);
+    // after a portal the thing is suddenly somewhere else, and the camera glides there
+    if (no(jump) > 0.3 + 2 * dt * no(cam.ride.v)) gap = add(gap, jump);
+    gap = sc(gap, Math.exp(-7 * dt));
+    place = x;
+    stand(add(x, gap), yaw, pitch, cam.dist, roll);
   };
-  // Turns the camera slowly until its horizon is level.
-  const level = dt => {
-    if (Math.abs(cam.f[2]) > 0.97) return;
-    const want = unit(cr(cam.f, [0, 0, 1])),
-      s = dot(cr(cam.R, want), cam.f),
-      a = Math.atan2(s, dot(cam.R, want));
-    if (Math.abs(a) > 1e-4) rotate(turn(cam.f, a * (1 - Math.exp(-dt * 3))));
-  };
-  view.home = aim;
-  view.turn = look;
-  view.fly = fly;
-  view.heading = heading;
-  view.camera = dt => {
-    swept();
-    follow(dt);
-    level(dt);
-  };
+  // `before` holds the mouths of the last picture during a flight: an opening can also pass over the camera.
+  let before = null;
   view.newRoom = () => (before = null);
+  view.heading = () => angles().yaw;
+  view.camera = dt => {
+    if (cam.loose) {
+      if (before) for (const k of W.cross(cam.at, cam.at, before)) enter(k);
+      before = W.mouths.map(g => ({ ...g, c: g.c.slice(), Q: g.Q.slice() }));
+    } else before = null;
+    if (cam.ride) follow(dt);
+    // the horizon becomes level again
+    const { yaw, pitch, roll } = angles();
+    if (roll && !cam.loose) stand(ahead(), yaw, pitch, cam.dist, Math.abs(roll) > 1e-4 ? roll * Math.exp(-3 * dt) : 0);
+  };
   // Screen. `inset` is the part of the screen covered by panels: the picture is
   // centred in the rest. `up` and `side` shift it further, to keep a chosen thing in sight.
   const size = () => [cv.clientWidth, cv.clientHeight],
@@ -8397,7 +8418,7 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       k = foc(w, h),
       D = Math.max(2.2, Math.min(cam.dist, 12)),
       pit = Math.asin(Math.max(-1, Math.min(1, -cam.f[2]))),
-      a = heading(),
+      a = view.heading(),
       key = [
         w,
         h,
@@ -9305,7 +9326,7 @@ const Sheet = (root, D, icon) => {
       eye: [0.3, -0.5],
       zoom: 1.02,
       spin: true,
-      arrows: 'space',
+      arrows: 'turn',
       state: t => {
         const s = { c: REST, a: [0, spun(t)], w: [0, SPIN * soft((t - 1.5) / 4)], time: t };
         return { ...s, things: D.turn.cubes.map((c, i) => along(s, c.path, t - c.from, i ? { hue: VIOLET } : {})) };
@@ -9313,8 +9334,8 @@ const Sheet = (root, D, icon) => {
       say: t =>
         t < 1.5
           ? 'Both portals are at rest, as in “Gluing”.'
-          : t < 5.5
-            ? 'Now the orange portal starts to spin like a coin and pulls the sheet along. The arrows show how space moves.'
+          : t < 10
+            ? 'The orange portal spins like a coin. Round arrows show how a floating cube starts to turn: near orange the same way at half the speed, near blue the other way, far away not at all.'
             : 'After one turn the sheet has become its mirror image and shows its other side. After two turns it looks the same as before. On the way it stretches near the portals and passes through itself.'
     },
     {
@@ -9550,12 +9571,24 @@ const Sheet = (root, D, icon) => {
 
   // Arrows. A spot has a place in the room and a size, and never crosses a door: around each portal the spots belong to the
   // portal and move with it, and elsewhere they rest in the room. Where the two kinds meet they shrink to nothing.
-  const GRID = [],
-    NEAR = [];
-  for (let x = -5.4; x < 5.6; x += 0.45) for (let y = -2.7; y < 2.8; y += 0.45) GRID.push([x, y]);
-  for (let x = -1.575; x < 1.7; x += 0.45)
-    for (let y = -1.575; y < 1.7; y += 0.45) if (Math.hypot(x, y) < 1.75) NEAR.push([x, y]);
-  const MOST = 9 * (GRID.length + 2 * NEAR.length),
+  const rows = (d, m) => Array.from({ length: 2 * m + 1 }, (_, i) => (i - m) * d),
+    FINE = {
+      grid: rows(0.45, 12).flatMap(x => rows(0.45, 6).map(y => [x, y])),
+      near: rows(0.45, 3.5)
+        .flatMap(x => rows(0.45, 3.5).map(y => [x, y]))
+        .filter(p => Math.hypot(...p) < 1.75)
+    },
+    // The round arrows are larger. Their portals only turn, so none of these spots comes close to another one.
+    COARSE = {
+      grid: rows(0.6, 9)
+        .flatMap(x => rows(0.6, 4).map(y => [x, y]))
+        .filter(([x, y]) => Math.hypot(Math.abs(x) - D0 / 2, y) > 1.85),
+      near: rows(0.6, 2.5)
+        .flatMap(x => rows(0.6, 2.5).map(y => [x, y]))
+        .filter(p => Math.hypot(...p) < 1.55)
+    },
+    CORNERS = 72, // most corners of a mark
+    MOST = CORNERS * (FINE.grid.length + 2 * FINE.near.length),
     flatArrows = new Float32Array(6 * MOST),
     sheetArrows = new Float32Array(6 * MOST);
   let solver = null,
@@ -9577,23 +9610,26 @@ const Sheet = (root, D, icon) => {
         m: 1,
         I: 1
       }));
+  // The places of the spots around the two portals
+  const beside = (s, near) =>
+    [0, 1].flatMap(k =>
+      near.map(([x, y]) => {
+        const c = Math.cos(s.a[k]),
+          n = Math.sin(s.a[k]);
+        return [s.c[k] + x * c - y * n, x * n + y * c];
+      })
+    );
   const spots = s => {
-    if (cur.arrows == 'pull') return GRID.map(([x, y]) => [x, y, 1]);
     const L = [];
-    for (const [x, y] of GRID) {
+    for (const [x, y] of FINE.grid) {
       // the size: gone near a portal
       const f = Math.min(...[0, 1].map(k => soft((Math.hypot(x - s.c[k], y) - 1.55) / 0.35)));
       if (f > 0.01) L.push([x, y, f]);
     }
-    for (const k of [0, 1])
-      for (const [x, y] of NEAR) {
-        const c = Math.cos(s.a[k]),
-          n = Math.sin(s.a[k]),
-          X = s.c[k] + x * c - y * n,
-          f = soft((1.8 - Math.hypot(x, y)) / 0.35) * soft((EDGE - Math.abs(X)) / 0.3);
-        // on the glued sheet the middle between the portals stays free
-        if (f > 0.01) L.push([X, x * n + y * c, f]);
-      }
+    beside(s, FINE.near).forEach(([x, y], i) => {
+      const f = soft((1.8 - Math.hypot(...FINE.near[i % FINE.near.length])) / 0.35) * soft((EDGE - Math.abs(x)) / 0.3);
+      if (f > 0.01) L.push([x, y, f]);
+    });
     return L;
   };
   // the outline of an arrow along and across: a shaft and a head, or a dot; l is its length, z the size of its surroundings
@@ -9607,26 +9643,106 @@ const Sheet = (root, D, icon) => {
       ? [-t, -w, t - h, -w, t - h, w, -t, -w, t - h, w, -t, w, t - h, -3 * w * big - w, t, 0, t - h, 3 * w * big + w]
       : [-e, -e, e, -e, e, e, -e, -e, e, e, -e, e, 0, 0, 0, 0, 0, 0];
   };
+  // A round arrow. It goes around its middle by the angle `way`, `at` is the angle where it starts, and z is the size of its
+  // surroundings. For a small angle it shrinks to a dot.
+  const round = (way, at, z) => {
+    const n = 11,
+      big = clamp((Math.abs(way) - 0.1) / 2, 0, 1),
+      R = 0.4 * z,
+      w = 0.055 * z,
+      head = Math.sign(way) * Math.min(0.75, 0.45 * Math.abs(way)), // the angle taken by the head
+      P = (r, f) => [r * Math.cos(f), r * Math.sin(f)],
+      out = [];
+    if (!big) return outline(0, z);
+    for (let i = 0; i < n; i++) {
+      const [f, g] = [i, i + 1].map(j => at + ((way - head) * j) / n),
+        [a, b, c, d] = [P(R - w, f), P(R + w, f), P(R + w, g), P(R - w, g)];
+      out.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+    const f = at + way - head;
+    out.push(...P(R - w - 2.8 * w * big, f), ...P(R + w + 2.8 * w * big, f), ...P(R, at + way));
+    return out;
+  };
   const put = (T, n, shape, cx, cy, heat, at) => {
-    for (let e = 0; e < 9; e++) {
+    const N = shape.length / 2;
+    for (let e = 0; e < N; e++) {
       const a = shape[2 * e],
         b = shape[2 * e + 1],
-        o = 6 * (9 * n + e);
+        o = 6 * (n + e);
       at(T, o, a * cx - b * cy, a * cy + b * cx);
       T[o + 5] = heat;
     }
+    return n + N;
+  };
+  // The turning rate of space next to a spinning portal, at every spot and in units of the rate of the portal, for the angles
+  // 2 PI j / TURNS of the portal, and how far space has turned there since the angle 0. Both depend on the angle only. Space
+  // turns at the rate -w in the room, and the slice is seen from the side to which its turns are counted.
+  const TURNS = 24,
+    rounds = s => [...COARSE.grid, ...beside(s, COARSE.near)];
+  let turned = null;
+  const turning = a => {
+    solver ||= Field(4, 6, 12);
+    turned ||= (() => {
+      const at = j => ({ c: REST, a: [0, (TAU * j) / TURNS], v: [0, 0], w: [0, 1] }),
+        rate = Array.from({ length: TURNS }, (_, j) => {
+          const S = solver.now(mouths(at(j)), Z, 0);
+          return Float32Array.from(rounds(at(j)), ([x, y]) => solver.field(S, [x, 0, y]).w[1]);
+        }),
+        sum = [new Float32Array(rate[0].length)];
+      rate.forEach((r, j) => sum.push(r.map((v, i) => sum[j][i] + ((v + rate[(j + 1) % TURNS][i]) * PI) / TURNS)));
+      return { rate, sum };
+    })();
+    const { rate, sum } = turned,
+      laps = Math.floor(a / TAU),
+      f = (a / TAU - laps) * TURNS,
+      j = Math.min(TURNS - 1, Math.floor(f)),
+      q = f - j,
+      h = TAU / TURNS;
+    return i => {
+      const [r, s] = [rate[j][i], rate[(j + 1) % TURNS][i]],
+        [b, c] = [sum[j][i], sum[j + 1][i]];
+      return [
+        r + (s - r) * q,
+        // a cubic curve with the known values and slopes
+        laps * sum[TURNS][i] + b + (c - b) * q * q * (3 - 2 * q) + h * q * (1 - q) * (r * (1 - q) - s * q)
+      ];
+    };
   };
   const aim = s => {
+    inFlat = onSheet = 0;
+    // a mark at the place x, y with the size f; [cx, cy] is where the shape's first axis points
+    const mark = (x, y, shape, cx, cy, heat) => {
+      inFlat = put(flatArrows, inFlat, shape, cx, cy, heat, (T, o, p, q) => {
+        T[o + 3] = x + p;
+        T[o + 4] = y + q;
+      });
+      const at = lay(s, x, y);
+      if (!at) return;
+      const [P, U, W] = at;
+      onSheet = put(sheetArrows, onSheet, shape, cx, cy, heat, (T, o, p, q) => {
+        for (let e = 0; e < 3; e++) T[o + e] = P[e] + p * U[e] + q * W[e];
+      });
+    };
+    if (cur.arrows == 'turn') {
+      const all = turning(s.a[1] + again * SPIN * (cur.T - cur.loop)),
+        full = s.w[1] / SPIN;
+      // an arrow at half the rate of the portal goes almost all the way round, and slow ones are still seen
+      rounds(s).forEach(([x, y], i) => {
+        const [rate, start] = all(i),
+          q = Math.tanh((rate * full) / 0.18);
+        mark(x, y, round(5.2 * q, start, 0.6), 1, 0, q);
+      });
+      return;
+    }
     solver ||= Field(4, 6, 12);
     const pull = cur.arrows == 'pull',
       S = pull && pulls ? null : solver.now(mouths(s), pull ? [-1, 0, 0] : Z, 0),
-      L = spots(s);
+      L = pull ? FINE.grid.map(([x, y]) => [x, y, 1]) : spots(s);
     if (pull && !pulls)
       pulls = L.map(([x, y]) => {
         const { g } = solver.field(S, [x, 0, y]);
         return [0.55 * (g[0] - 1), 0.55 * g[2]]; // the solver leaves out the gravity far away
       });
-    inFlat = onSheet = 0;
     L.forEach(([x, y, f], i) => {
       let v;
       if (pull) v = s.height == 2 ? [-0.55, 0] : pulls[i];
@@ -9635,20 +9751,8 @@ const Sheet = (root, D, icon) => {
         v = [-A[0], -A[2]];
       }
       const n = Math.hypot(v[0], v[1]) || 1e-9,
-        z = 0.45 * f,
-        shape = outline(0.93 * z * Math.tanh(n / 0.55), z),
-        heat = clamp((n - 0.12) / 0.6, 0, 1),
-        [cx, cy] = [v[0] / n, v[1] / n];
-      put(flatArrows, inFlat++, shape, cx, cy, heat, (T, o, p, q) => {
-        T[o + 3] = x + p;
-        T[o + 4] = y + q;
-      });
-      const at = lay(s, x, y);
-      if (!at) return;
-      const [P, U, W] = at;
-      put(sheetArrows, onSheet++, shape, cx, cy, heat, (T, o, p, q) => {
-        for (let e = 0; e < 3; e++) T[o + e] = P[e] + p * U[e] + q * W[e];
-      });
+        z = 0.45 * f;
+      mark(x, y, outline(0.93 * z * Math.tanh(n / 0.55), z), v[0] / n, v[1] / n, clamp((n - 0.12) / 0.6, 0, 1));
     });
   };
 
@@ -9684,7 +9788,7 @@ void main(){
     AV = `#version 300 es
 in vec3 p;in vec2 x;in float f;uniform mat4 view;uniform float flat_;out float a;void main(){gl_Position=view*vec4(flat_>.5?vec3(x,0.):p,1.);gl_Position.z-=.012*gl_Position.w;a=f;}`,
     AF = `#version 300 es
-precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.23),vec3(.88,.14,.08),a),1);}`;
+precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.23),a<0.?vec3(.02,.3,.85):vec3(.88,.14,.08),abs(a)),1);}`;
   const cv = $('canvas');
   let gl = null,
     prog,
@@ -9735,6 +9839,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
     time = 0,
     other = false,
     playing = true,
+    again = 0, // how often the film has gone back to `loop`, so that the round arrows go on turning
     yaw = 0,
     pitch = 0,
     seen = '';
@@ -9906,7 +10011,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
           flat ? flatArrows : sheetArrows,
           gl.DYNAMIC_DRAW,
           0,
-          54 * (flat ? inFlat : onSheet)
+          6 * (flat ? inFlat : onSheet)
         );
         attribs(
           darts.p,
@@ -9919,7 +10024,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
         );
         gl.uniformMatrix4fv(darts.u('view'), false, m);
         gl.uniform1f(darts.u('flat_'), +flat);
-        gl.drawArrays(gl.TRIANGLES, 0, 9 * (flat ? inFlat : onSheet));
+        gl.drawArrays(gl.TRIANGLES, 0, flat ? inFlat : onSheet);
       }
     }
     cv.style.opacity = cur.fade && other ? soft(Math.min(time, cur.T - time) / 0.35) : 1;
@@ -9954,7 +10059,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
   };
   const go = s => {
     cur = s;
-    time = 0;
+    time = again = 0;
     other = false;
     playing = true;
     [yaw, pitch] = s.eye;
@@ -9965,7 +10070,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
   $('.tabs').append(...LIST.map(s => button(s.name, () => go(s))));
   $('.play').onclick = () => {
     playing = !playing;
-    if (playing && time >= cur.T - 0.02) time = 0;
+    if (playing && time >= cur.T - 0.02) time = again = 0;
     dress();
   };
   const range = $('input');
@@ -9973,6 +10078,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
     playing = false;
     range.moving = true;
     time = (range.value / 1000) * cur.T;
+    again = 0;
     dress();
     draw();
     range.moving = false;
@@ -10010,7 +10116,10 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
       last = now;
       if (playing) {
         time += dt;
-        if (time > cur.T) time = cur.loop ? time - cur.T + cur.loop : 0;
+        if (time > cur.T) {
+          time = cur.loop ? time - cur.T + cur.loop : 0;
+          again += +!!cur.loop;
+        }
       } else if (cv.width == Math.round(cv.clientWidth * Math.min(devicePixelRatio || 1, 2))) return;
       draw();
     },
@@ -10020,6 +10129,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
       if (s != cur) go(s);
       playing = false;
       time = t;
+      again = 0;
       if (other != o) choose(o);
       if (eye) [yaw, pitch] = eye;
       dress();
@@ -10273,8 +10383,6 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     play: 'M7 4l13 8-13 8z',
     pause: 'M8 5v14M16 5v14',
     tinker: 'M4 7h9M19 7h1M4 17h3M13 17h7M16 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0M10 17m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
-    up: 'M12 19V5M6 11l6-6 6 6',
-    down: 'M12 5v14M6 13l6 6 6-6',
     bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
     copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
     pin: 'M12 21v-7M7 14h10l-2-4V4H9v6z',
@@ -10328,7 +10436,6 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     now = 0,
     edited = false,
     lastEdit = 0,
-    mode = 'free',
     glide = null;
   // Message at the top, with an optional button.
   const toast = (m, ms = 2600, label, act) => {
@@ -10426,7 +10533,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     Object.assign(tune, p.tune);
     if (p.scene != scene) entitle(p.scene);
     if (ride) cam.ride = W.balls.find(b => b.id == ride) || null;
-    if (ride && !cam.ride) leave();
+    if (ride && !cam.ride) land();
     same();
     view.newRoom();
     refresh();
@@ -10466,6 +10573,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     }
     down = no(W.G) ? unit(W.G) : [0, 0, -1];
     leave();
+    glide = null;
     select(null);
     select.t = 0;
     entitle(s);
@@ -10473,8 +10581,9 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     time.at = -1;
     setup = W.save();
     view.lens = s.lens || 1;
-    if (s.eye) Object.assign(cam, { ...structuredClone(s.eye), ride: null, w: [] });
-    else home(s);
+    home(s);
+    if (s.eye) Object.assign(cam, structuredClone(s.eye));
+    view.settle();
     now = 0;
     view.wake();
     view.newRoom();
@@ -11214,7 +11323,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       ['ring', 'Orange portal here', () => portal(0), 'var(--orange)'],
       ['ring', 'Blue portal here', () => portal(1), 'var(--blue)'],
       [tune.kind, THINGS[tune.kind].name + ' here', () => put(tune.kind, q.y, n)],
-      ['eye', 'Look from here', () => glideTo(add(q.y, n, 1.1), cam.f, 1.5)]
+      ['eye', 'Center the view here', () => glideTo(q.y)]
     ];
     if (W.balls.length + W.wheels.length + W.emitters.length) items.push(['bin', 'Clear the room', clear]);
     m.replaceChildren(
@@ -11300,7 +11409,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
         job: 'wait'
       };
     pts.set(p.id, p);
-    glide = null;
+    stay();
     $('hint').classList.remove('on');
     const others = [...pts.values()].filter(q => q !== p);
     if (others.length) {
@@ -11314,12 +11423,12 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       pair = null;
       return;
     }
-    if (e.button == 2) {
-      p.job = 'eye';
+    if (e.button == 2 || e.shiftKey) {
+      p.job = 'pan';
       return;
     }
     if (e.button == 1) {
-      p.job = 'pan';
+      p.job = 'look';
       return;
     }
     if (!e.altKey) {
@@ -11382,7 +11491,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
             drag(f);
           }
         } else {
-          zoomAt(q.x, q.y, pair.d / q.d);
+          view.zoom(pair.d / q.d);
           pan(q.x - pair.x, q.y - pair.y);
         }
       }
@@ -11396,9 +11505,8 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     }
     if (p.job == 'drag') drag(p);
     else if (p.job == 'handle') useHandle(p);
-    else if (p.job == 'look') view.turn(-dx * 0.0065, dy * 0.0055, mode != 'fly');
-    else if (p.job == 'eye' && p.far > 4) view.turn(-dx * 0.004, dy * 0.004, !!cam.ride);
-    else if (p.job == 'pan') pan(dx, dy);
+    else if (p.job == 'look') circle(dx, dy);
+    else if (p.job == 'pan' && p.far > 4) pan(dx, dy);
   };
   const lift = (e, ok) => {
     const p = pts.get(e.pointerId);
@@ -11418,8 +11526,8 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       refresh();
     }
     if (!ok) return;
-    if (p.job == 'eye' && p.far <= 4) return openMenu(p.X, p.Y);
-    if (p.job != 'wait') return;
+    if (p.button == 2 && p.far <= 4) return openMenu(p.X, p.Y);
+    if (p.job != 'wait' || !p.hit) return;
     // a tap on something seen through a portal is a throw into this portal
     let s = p.hit.w.length ? null : keyOf(p.hit);
     // a second click at once throws again, even with the last ball still under the finger
@@ -11446,60 +11554,46 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       if (p) {
         p.depth -= d * 0.004;
         drag(p);
-      } else if (e.ctrlKey || !e.shiftKey) zoomAt(e.clientX, e.clientY, Math.exp(d * 0.0012));
+      } else if (e.ctrlKey || !e.shiftKey) {
+        stay();
+        view.zoom(Math.exp(d * 0.0012));
+      }
     },
     { passive: false }
   );
   // Camera.
-  const zoomAt = (X, Y, f) => {
-    if (cam.ride) {
-      cam.dist = Math.max(0.35, Math.min(14, cam.dist * f));
-      return;
-    }
-    const [, d] = view.ray(X, Y),
-      D = cam.dist,
-      to = Math.max(0.6, Math.min(30, D * f));
-    // close to the point ahead, the camera keeps moving forwards, through a portal too
-    const step = to > D * f ? D * (1 - f) : D - to;
-    cam.dist = to;
-    if (view.fly(sc(d, step / Math.max(0.3, dot(d, cam.f)))).length) buzz(10);
+  // A drag over the whole height of the picture is a full turn.
+  const circle = (dx, dy) => {
+    const k = TAU / view.size()[1];
+    view.turn(-dx * k, dy * k);
   };
+  // The point ahead stays under the finger.
   const pan = (dx, dy) => {
-    if (cam.ride) return;
-    const k = Math.max(1.5, cam.dist) / view.foc();
-    view.fly(add(sc(cam.R, -dx * k), cam.U, dy * k), false);
+    const k = cam.dist / view.foc();
+    if (!cam.ride) view.pan(-dx * k, dy * k);
   };
-  // Axis and angle of the turn from f0 to f1. For opposite directions the camera turns around its upright axis.
-  const begin = q => {
-    const x = cr(q.f0, q.f1),
-      s = no(x);
-    q.angle = Math.atan2(s, dot(q.f0, q.f1));
-    q.axis = s > 0.05 ? unit(x) : cam.U.slice();
-    if (s <= 0.05 && dot(q.f0, q.f1) > 0) q.angle = 0;
-    q.R0 = cam.R.slice();
-  };
-  const glideTo = (at, f, dist, time = 0.7) => {
+  // Moves the camera smoothly until it looks at the point c.
+  const glideTo = (c, { yaw, pitch } = view.angles(), dist = cam.dist, time = 0.7) => {
     leave();
-    glide = { t: 0, time, a: cam.at.slice(), b: at, f0: cam.f.slice(), f1: unit(f), d0: cam.dist, d1: dist };
-    begin(glide);
+    const from = { c: view.ahead(), ...view.angles(), dist: cam.dist };
+    yaw = from.yaw + yaw - from.yaw - TAU * Math.round((yaw - from.yaw) / TAU);
+    glide = { t: 0, time, from, to: { c, yaw, pitch, dist, roll: 0 } };
   };
-  const focus = s => {
-    if (!s) return glideHome();
-    const c = centre(s).slice(),
-      D = Math.max(1.4, reach(s) * 3.6);
-    glideTo(add(c, cam.f, -D), cam.f, D);
-  };
+  const focus = s => (s ? glideTo(centre(s).slice(), undefined, Math.max(1.4, reach(s) * 3.6)) : glideHome());
   const home = s => {
     const [yaw, pitch, zoom] = s.view || [0.32, 0.44, 1];
     view.home(yaw, pitch, zoom * (innerHeight > innerWidth ? s.tall || 1 : 1), s.look);
   };
   const glideHome = time => {
+    leave();
     const keep = { ...cam };
     home(scene);
-    const to = { at: cam.at, f: cam.f, dist: cam.dist };
+    const c = view.ahead(),
+      a = view.angles(),
+      D = cam.dist;
     Object.assign(cam, keep);
     view.lens = scene.lens || 1;
-    glideTo(to.at, to.f, to.dist, time);
+    glideTo(c, a, D, time);
   };
   // Places that a portal passes during its motion.
   const route = k => {
@@ -11517,7 +11611,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
   };
   // The shift ends when the panel closes, so the camera stays where it was.
   const bring = () => {
-    if (!sel || cam.ride || pts.size || mode == 'fly') return;
+    if (!sel || cam.ride || pts.size) return;
     const c = sel.what == 'portal' ? W.mouths[sel.k].goal.c : centre(sel),
       s = view.toScreen(c),
       [w, h] = view.size(),
@@ -11544,147 +11638,66 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       n = [g.Q[2], g.Q[5], g.Q[8]],
       d = add(g.c, cam.at, -1),
       flat = dot(unit(d), n),
-      fly = () => (glide = { t: 0, to: k, push: 30, then: () => glideHome(1.4) });
-    // seen from the side, it first moves in front of the opening
-    if (Math.abs(flat) < 0.4) {
-      const at = add(add(g.c, n, flat > 0 ? -1.8 : 1.8), d, -1.2 / no(d));
-      glideTo(at, add(g.c, at, -1), 2);
-    } else glideTo(cam.at.slice(), d, no(d), 0.4);
-    glide.then = fly;
+      // seen from the side, it first moves in front of the opening
+      e = Math.abs(flat) < 0.4 ? add(sc(n, flat > 0 ? 1.8 : -1.8), d, 1.2 / no(d)) : d;
+    glideTo(g.c, { yaw: Math.atan2(-e[0], e[1]), pitch: Math.asin(-e[2] / no(e)) }, no(e), 0.6);
+    glide.then = () => {
+      cam.loose = true;
+      glide = { t: 0, to: k, left: 30 };
+    };
   };
-  // Turns the camera by the smallest angle until it looks along f.
-  const face = f => {
-    const x = cr(cam.f, f),
-      s = no(x);
-    if (s < 1e-6) return;
-    const R = turn(sc(x, 1 / s), Math.atan2(s, dot(cam.f, f)));
-    cam.f = mv(R, cam.f);
-    cam.R = mv(R, cam.R);
-    cam.U = cr(cam.R, cam.f);
+  // One step of the flight. After the opening it goes on for a short way.
+  const flight = dt => {
+    const d = add(W.mouths[glide.to].c, cam.at, -1),
+      L = no(d),
+      behind = glide.left < 1;
+    if (!behind) {
+      cam.dist = Math.max(2, L);
+      if (L > 0.4) view.face(unit(d)); // the portal can move meanwhile
+    }
+    const step = Math.min(glide.left, dt * (behind ? 2.4 : Math.max(2.4, Math.min(8, 2.6 * L))));
+    glide.left -= step;
+    if (view.fly(sc(cam.f, step))) {
+      buzz(10);
+      glide.left = 0.8;
+    }
+    if (glide.left <= 0 || glide.t > 6) glideHome(1.4);
   };
   const glideOn = dt => {
     if (!glide) return;
     glide.t += dt;
-    if (glide.push) {
-      const L = glide.to >= 0 ? add(W.mouths[glide.to].c, cam.at, -1) : null;
-      if (L && no(L) > 0.4) face(unit(L)); // the portal can move meanwhile
-      const d = Math.min(glide.push, dt * (L ? Math.max(2.4, Math.min(8, 2.6 * no(L))) : 2.4));
-      glide.push -= d;
-      if (view.fly(sc(cam.f, d)).length) Object.assign(glide, { push: 0.8, to: -1 });
-      if (glide.push <= 0 || glide.t > 6) {
-        const then = glide.then;
-        glide = null;
-        then?.();
-      }
-      return;
-    }
-    const u = smooth(glide.t / glide.time),
-      R = turn(glide.axis, glide.angle * u);
-    if (glide.angle) {
-      cam.f = mv(R, glide.f0);
-      cam.R = mv(R, glide.R0);
-      cam.U = cr(cam.R, cam.f);
-    }
-    cam.at = add(sc(glide.a, 1 - u), glide.b, u);
-    cam.dist = glide.d0 + (glide.d1 - glide.d0) * u;
-    if (u >= 1) {
-      const then = glide.then;
-      glide = null;
-      then?.();
-    }
-  };
-  const setMode = m => {
-    mode = m;
-    $('stick').hidden = $('lift').hidden = m != 'fly' || !(touchy || !wide.matches);
-    $('leave').hidden = m == 'free';
-    $('leave').textContent = m == 'ride' ? 'Stop riding' : 'Back to the whole room';
-  };
-  const leave = () => {
-    if (cam.ride) {
-      cam.ride = null;
-      cam.w = [];
-      cam.dist = Math.max(cam.dist, 2);
-    }
-    setMode('free');
-  };
-  $('leave').onclick = () => {
-    const far = mode == 'fly';
-    leave();
-    if (far) glideHome();
-  };
-  const ride = b => {
-    leave();
-    select(null);
-    cam.ride = b;
-    cam.dist = 2.2;
-    setMode('ride');
-  };
-  // Flies into the room, to a place with both portals in view.
-  const flyIn = () => {
-    show(null);
-    const [a, b] = W.mouths.map(g => g.c),
-      c = sc(add(a, b), 0.5),
-      f = unit([cam.f[0], cam.f[1], -0.15]),
-      d = Math.max(2.6, 1.5 * no(add(a, b, -1)));
-    glideTo(
-      add(c, f, -d).map((v, i) => Math.max(0.4 - W.ROOM[i], Math.min(W.ROOM[i] - 0.4, v))),
-      f,
-      1.5
-    );
-    setMode('fly');
-    // once: there is nothing on the screen that shows these keys
-    if (wide.matches && !touchy && !read('flown', 0)) {
-      write('flown', 1);
-      toast('Press W, A, S and D to move, and drag to look around.', 4000);
-    }
-  };
-  const stick = { x: 0, y: 0, z: 0 };
-  {
-    const S = $('stick'),
-      K = S.firstElementChild,
-      set = e => {
-        const r = S.getBoundingClientRect();
-        let x = (e.clientX - r.x - r.width / 2) / 44,
-          y = (e.clientY - r.y - r.height / 2) / 44;
-        const l = Math.max(1, Math.hypot(x, y));
-        stick.x = x / l;
-        stick.y = -y / l;
-        K.style.transform = `translate(${(x / l) * 40}px,${(y / l) * 40}px)`;
-      },
-      end = () => {
-        stick.x = stick.y = 0;
-        K.style.transform = '';
-      };
-    S.onpointerdown = e => {
-      e.preventDefault();
-      S.setPointerCapture(e.pointerId);
-      set(e);
-    };
-    S.onpointermove = e => e.buttons && set(e);
-    S.onpointerup = S.onpointercancel = end;
-    for (const [id, z] of [
-      ['up', 1],
-      ['down', -1]
-    ]) {
-      $(id).append(icon(id));
-      $(id).onpointerdown = e => {
-        e.preventDefault();
-        stick.z = z;
-      };
-      $(id).onpointerup = $(id).onpointercancel = $(id).onpointerleave = () => (stick.z = 0);
-    }
-  }
-  const walk = dt => {
-    const k = n => (keys.has(n) ? 1 : 0),
-      x = k('KeyD') - k('KeyA') + stick.x,
-      y = k('KeyW') - k('KeyS') + stick.y,
-      z = k('KeyE') - k('KeyQ') + stick.z,
-      fast = keys.has('Shift') ? 3 : 1;
-    if (!x && !y && !z) return;
+    if (glide.left) return flight(dt);
+    const { from, to, then } = glide,
+      u = smooth(glide.t / glide.time),
+      at = n => from[n] + (to[n] - from[n]) * u;
+    view.stand(add(sc(from.c, 1 - u), to.c, u), at('yaw'), at('pitch'), at('dist'), at('roll'));
+    if (u < 1) return;
     glide = null;
-    if (cam.ride) leave();
-    const d = add(add(sc(cam.f, y), cam.R, x), cam.U, z);
-    if (view.fly(sc(d, 4 * fast * dt)).length) buzz(10);
+    then?.();
+  };
+  // Circles around the thing b while it moves.
+  const ride = b => {
+    select(null);
+    glide = null;
+    view.ride(b, 2.2);
+    $('leave').hidden = false;
+  };
+  // Stops following a thing, or flying, at once.
+  const leave = () => {
+    cam.ride = null;
+    cam.loose = false;
+    $('leave').hidden = true;
+  };
+  // The same, and the camera circles around the place ahead of it, if it looks into the room.
+  const land = () => {
+    leave();
+    if (!view.settle()) glideHome();
+  };
+  $('leave').onclick = land;
+  // Stops a movement of the camera where it is.
+  const stay = () => {
+    glide = null;
+    if (cam.loose && !cam.ride) land();
   };
   // Time.
   const setPaused = on => {
@@ -11721,7 +11734,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     same();
     if (cam.ride) {
       cam.ride = W.balls.find(b => b.id == cam.ride.id) || null;
-      if (!cam.ride) leave();
+      if (!cam.ride) land();
     }
     view.newRoom();
     dress();
@@ -12112,8 +12125,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
         note: 'The arrows show which way things fall. Red means a strong pull, and a dot means none.'
       }),
       buttons([
-        ['Fly around', flyIn, 'eye'],
-        ['Whole room', () => (show(null), leave(), glideHome()), 'again']
+        ['Whole room', () => (show(null), glideHome()), 'again']
       ]),
       row({
         name: 'Trails',
@@ -12195,7 +12207,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     const b = sel.b;
     body.append(
       buttons([
-        ['Ride', () => ride(b), 'eye'],
+        ['Follow', () => ride(b), 'eye'],
         ['Freeze', () => freeze(b), 'pin', { on: () => b.pin }],
         ...(b.part && !b.soft ? [turnIt] : []),
         copy,
@@ -12401,15 +12413,11 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     for (const [k, t] of [
       ['Click', 'throw a toy at the pointer'],
       ['Double-click', 'open the settings of a thing'],
-      ['Drag', 'move a thing, or look around'],
+      ['Drag', 'move a thing, or turn the view'],
       ['Right-click', 'put something at the pointer'],
-      ['Right-drag', 'look around without moving'],
-      ['Middle-drag', 'shift the view'],
+      ['Right-drag', 'shift the view, as with Shift and drag'],
       ['Wheel', 'zoom, or move a dragged thing nearer or farther'],
-      ['W A S D', 'fly around'],
-      ['Q E', 'fly down or up'],
-      ['Shift', 'fly faster'],
-      ['F', 'move the camera to the selected thing'],
+      ['F', 'center the view on the selected thing'],
       ['Home', 'show the whole room'],
       ['Space', 'pause or play'],
       ['. ,', 'go one step forward or back'],
@@ -12575,8 +12583,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
         panel,
         view.arrows,
         undos.length > 0,
-        redos.length > 0,
-        mode
+        redos.length > 0
       ].join();
     if (key == dressed) return;
     dressed = key;
@@ -12927,7 +12934,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       if (closeMenu()) return;
       if (!$('lib').hidden) return openLib(false);
       if (document.body.classList.contains('bare')) return bare(false);
-      if (cam.ride) return leave();
+      if (cam.ride) return land();
       if (sel) return select(null);
       return show(null);
     }
@@ -12939,10 +12946,6 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
       else if (c == 'KeyS') keep();
       else return;
       e.preventDefault();
-      return;
-    }
-    if (/^Key[WASDQE]$/.test(c)) {
-      keys.add(c);
       return;
     }
     if (e.repeat && c != 'Period' && c != 'Comma') return e.preventDefault();
@@ -12957,22 +12960,19 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     } else if (c == 'Delete' || c == 'Backspace') {
       if (sel?.what != 'portal') erase(sel);
     } else if (c == 'KeyF') focus(sel);
-    else if (c == 'Home') {
-      leave();
-      glideHome();
-    } else if (c == 'KeyG') setArrows(!view.arrows);
+    else if (c == 'Home') glideHome();
+    else if (c == 'KeyG') setArrows(!view.arrows);
     else if (c == 'KeyH') bare(!document.body.classList.contains('bare'));
-    else if (/^Arrow/.test(c))
+    else if (/^Arrow/.test(c)) {
+      stay();
       view.turn(
         c == 'ArrowLeft' ? 0.12 : c == 'ArrowRight' ? -0.12 : 0,
-        c == 'ArrowUp' ? 0.1 : c == 'ArrowDown' ? -0.1 : 0,
-        true
+        c == 'ArrowUp' ? 0.1 : c == 'ArrowDown' ? -0.1 : 0
       );
-    else return;
+    } else return;
     e.preventDefault();
   });
   addEventListener('keyup', e => {
-    keys.delete(e.code);
     keys.delete(e.key);
   });
   addEventListener('blur', () => keys.clear());
@@ -12983,7 +12983,6 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     { passive: true }
   );
   W.onpass = (b, k) => {
-    if (b === cam.ride) W.endMoved(cam.w, k, false);
     if (b.thrown && !b.felt) {
       b.felt = 1;
       buzz(8);
@@ -13000,15 +12999,15 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     view.paused = time.paused;
     view.render(dt);
     drawHandles();
-    const talk = !edited && mode == 'free' && !panel;
+    const talk = !edited && !cam.ride && !panel;
     $('say').style.opacity = talk && scene.say ? 1 : 0;
-    $('hint').classList.toggle('on', mode == 'free' && !edited && now > 0.3 && now < 14 && !sel && !panel && !seen);
+    $('hint').classList.toggle('on', !cam.ride && !edited && now > 0.3 && now < 14 && !sel && !panel && !seen);
   };
   const alive = dt => {
     now += dt;
     if (sel && sel.b && (sel.b.gone || !W.balls.includes(sel.b))) select(null);
+    if (cam.ride && (cam.ride.gone || !W.balls.includes(cam.ride))) land();
     glideOn(dt);
-    walk(dt);
     // a dragged thing stays under the finger while the camera moves
     for (const p of pts.values()) if (p.job == 'drag') drag(p);
   };
@@ -13017,7 +13016,7 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
     el('br'),
     'Drag a ring to move its portal. ',
     el('br'),
-    'Drag empty space to look around.'
+    'Drag empty space to turn the view.'
   );
   let last = 0,
     slow = 16,
@@ -13098,7 +13097,9 @@ const THUMBS = {"swing": "data:image/webp;base64,UklGRpgOAABXRUJQVlA4IIwOAACwZgC
         frame(t);
       });
     cv.addEventListener('webglcontextlost', e => e.preventDefault());
+    let losses = 0;
     cv.addEventListener('webglcontextrestored', () => {
+      if (++losses > 2) return fail('The graphics of this browser stopped several times. Please reload the page or try another browser.');
       view.start();
       run();
     });
