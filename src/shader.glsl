@@ -97,7 +97,7 @@ vec3 wall(vec3 p, out vec3 n) {
   float m = max(a.x, max(a.y, a.z));
   vec3 e = room - abs(p);
   if (a.z == m) {
-    n = vec3(0, 0, -sign(p.z));
+    n = vec3(0., 0., -sign(p.z));
     if (p.z < 0.) {
       c = vec3(.40, .33, .29);
       float r = length(p.xy);
@@ -110,7 +110,7 @@ vec3 wall(vec3 p, out vec3 n) {
       c = mix(vec3(1.35, 1.25, 1.02), c, edge(r));
     }
   } else if (a.y == m) {
-    n = vec3(0, -sign(p.y), 0);
+    n = vec3(0., -sign(p.y), 0.);
     if (p.y > 0.) {
       c = vec3(.075, .165, .185);
       float r = length(p.xz - vec2(-1.35, 1.75)) - .95;
@@ -124,7 +124,7 @@ vec3 wall(vec3 p, out vec3 n) {
       c = mix(vec3(.70, .33, .36), c, edge(r));
     }
   } else {
-    n = vec3(-sign(p.x), 0, 0);
+    n = vec3(-sign(p.x), 0., 0.);
     if (p.x < 0.) {
       c = vec3(.52, .19, .10);
       float r = p.z > -.3 ? length(vec2(p.y + 1.1, p.z + .3)) - .6
@@ -209,7 +209,7 @@ void main() {
     }
 #ifndef PLAIN
     else {
-      vec3 e = d, up = vec3(0, 0, 1), lamp = sun;
+      vec3 e = d, up = vec3(0., 0., 1.), lamp = sun;
       if (m == 5) {
         // every body has one direction of light for all its copies
         lamp = T(which, 5).xyz;
@@ -246,6 +246,6 @@ void main() {
   end = floatBitsToUint(run);
   c = max(veil + clear * c, 0.);
   c *= .82;
-  O = vec4(pow(c / (1. + .12 * c), vec3(.62)), 1);
+  O = vec4(pow(c / (1. + .12 * c), vec3(.62)), 1.);
 }
 #endif
