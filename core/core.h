@@ -22,7 +22,7 @@ typedef struct { D c[3], Q[9]; } Pose;
 typedef struct {
   int L, N, M, ne, nv, nway;
   D cut;
-  D *Y, *nn, *wt, *PG, *PS, *mean, *G, *vf, *way, *charge;
+  D *Y, *nn, *wt, *PG, *PS, *mean, *G, *vf, *way, *wn;
   int *vj, *vi, *way_i, *way_r;
 } Door;
 // Both discs at one place. H, G and Gn: the basis functions of the other disc at the sample points of disc k, their gradients and

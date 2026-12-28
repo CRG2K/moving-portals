@@ -325,9 +325,11 @@ const World = (fields, core) => {
   const setDoor = () => {
     const g = W.mouths,
       c0 = W.cut,
-      flat = Math.round(bestCut(g, 0) * 20) / 20, // the solver has a table for every step of 0.05
-      c1 = W.bend ? bestCut(g, -W.bend) : flat;
-    W.fieldCut = flat; // the fields are solved on the flattest door, and do not depend on this choice
+      step = PI / 40, // the solver has a table for every step of the angle
+      best = aim => Math.round(bestCut(g, aim) / step) * step,
+      flat = best(0),
+      c1 = W.bend ? best(-W.bend) : flat;
+    W.fieldCut = flat;
     if (c1 == c0) return false;
     W.cut = c1;
     for (const b of W.balls) step1(b, b.x, g, g, c0, c1);
@@ -795,8 +797,9 @@ const World = (fields, core) => {
       at = new Map(B.map((b, i) => [b, i])),
       L = W.links.filter(l => at.has(l.a) && at.has(l.b)).slice(-LINKS);
     W.near = W.gap < (W.near ? 0.75 : 0.65);
-    const table = core.door(fields[+W.near], W.fieldCut);
+    const table = core.door(fields[+!!(W.near || W.fine)], W.cut); // the fields of both sides are joined on the present doors
     PAR.set([T, B.length, L.length, table, W.cut, +!W.calm, ...W.G, ...ROOM, RIM, W.wall, W.rub, W.bounce]);
+    PAR[90] = W.fieldCut;
     W.mouths.forEach((g, k) =>
       PAR.set(
         [A[k], g].flatMap(q => [...q.c, ...q.Q, ...q.V, ...q.O]),

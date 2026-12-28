@@ -92,25 +92,22 @@ const thruV = (g, k, x, v) => {
 // points.
 const Field = (L = 5, nt = 7, np = 14) => {
   const PI = Math.PI,
-    EX = 3,
-    L1 = L + 1,
-    LL = L1 + EX; // EX adds functions for the vector potential of a dome-shaped door
+    L1 = L + 1; // the vector potentials need functions of one order more
   const N = (L + 1) ** 2,
-    NF = (L1 + 1) ** 2,
     M = nt * np;
 
   // Basis functions H = P_l^m(mu) q_l^m(ze) {cos, sin}(m az) in oblate coordinates. They are harmonic and have a
   // period of two trips around the rim.
   const idx = [],
     at = {};
-  for (let l = 0; l <= LL; l++)
+  for (let l = 0; l <= L1; l++)
     for (let m = 0; m <= l; m++)
       for (let s = 0; s < (m ? 2 : 1); s++) {
         at[l + ',' + m + ',' + s] = idx.length;
         idx.push([l, m, s]);
       }
   const NN = idx.length,
-    K = LL + 1,
+    K = L1 + 1,
     tab = () => Array.from({ length: K + 1 }, () => new Float64Array(K + 2)),
     P = tab(),
     dP = tab(),
@@ -125,52 +122,20 @@ const Field = (L = 5, nt = 7, np = 14) => {
     iM = Int32Array.from(idx, v => v[1]),
     iS = Int32Array.from(idx, v => v[2]),
     iN = Float64Array.from(idx, v => norm(v[0], v[1]));
-  const IM = new Float64Array(LL + 2),
-    CO = new Float64Array(LL + 1),
-    SI = new Float64Array(LL + 1),
-    SAFE = 0.5 * Math.pow(10, 9 / (2 * (L1 + 1))),
-    SAFX = 0.5 * Math.pow(10, 9 / (2 * K));
+  const IM = new Float64Array(L1 + 2),
+    CO = new Float64Array(L1 + 1),
+    SI = new Float64Array(L1 + 1),
+    SAFE = 0.5 * Math.pow(10, 9 / (2 * K));
 
   // Computes the values H[o..] and the gradients G[3o..] of all basis functions at p, given in the axes of the
-  // mouth. ang is the angle of p around the rim, continued past pi: for a flat door, |ang| > pi is the far side.
-  //
-  // For a dome, p is first mapped by the inversion fixing the rim and rotating every angle around it by -cut. This
-  // turns the dome into a flat disc. Multiplying f(y') by the square root of the local scale factor keeps it
-  // harmonic.
-  const basis = (p, ang0, H, G, o = 0, cut = 0, wide = cut) => {
+  // mouth. ang is the angle of p around the rim, continued past pi. The functions belong to the rim, not to a door.
+  const basis = (p, ang, H, G, o = 0) => {
     // closer to the axis than 1e-5 rounding errors would spoil the gradient, so the point moves out to this distance
     const off = Math.hypot(p[0], p[1]),
       x = off < 1e-5 ? (off ? (p[0] / off) * 1e-5 : 1e-5) : p[0],
       y = off < 1e-5 ? (off ? (p[1] / off) * 1e-5 : 0) : p[1],
-      ang = ang0 - cut,
-      LE = wide ? LL : L1,
-      K = LE + 1,
-      ne = wide ? NN : NF,
-      safe = wide ? SAFX : SAFE;
-    let z = p[2],
-      rho = Math.max(Math.sqrt(x * x + y * y), 1e-9),
-      sq = 1,
-      la = 1,
-      cx = 1,
-      sx = 0,
-      lz = 0,
-      lr = 0;
-    const rho0 = rho;
-    if (cut) {
-      const a = Math.tan(cut / 2),
-        u = 1 - a * z,
-        v = a * rho,
-        den = u * u + v * v,
-        z1 = ((z + a) * u - a * rho * rho) / den;
-      la = (1 + a * a) / den;
-      sq = Math.sqrt(la);
-      cx = (u * u - v * v) / den;
-      sx = (2 * u * v) / den;
-      lz = (sq * a * u) / den;
-      lr = (-sq * a * v) / den;
-      rho *= la;
-      z = z1;
-    }
+      rho = Math.max(Math.sqrt(x * x + y * y), 1e-9);
+    let z = p[2];
     // oblate coordinates: ze + i mu = sqrt((x-p)^2) up to a factor i, with ze < 0 beyond the door
     const past = Math.abs(ang) > PI;
     if (Math.abs(z) < 1e-9) z = ang < 0 != past ? -1e-9 : 1e-9;
@@ -200,16 +165,16 @@ const Field = (L = 5, nt = 7, np = 14) => {
       cm = 1; // I = int_0^th sin^2m, sp = sin^(2m-1), cm = c1^m
     if (ze > 1) {
       // compute small integrals downwards from high m to avoid cancellation
-      const T = LE + Math.ceil(18 / Math.log(zz1));
+      const T = L1 + Math.ceil(18 / Math.log(zz1));
       let v = 0,
         r = Math.pow(si, 2 * T - 1);
       for (let m = T; m > 0; m--) {
         v = (2 * m * v + r * co) / (2 * m - 1);
         r *= zz1;
-        if (m - 1 <= LE) IM[m - 1] = v;
+        if (m - 1 <= L1) IM[m - 1] = v;
       }
     }
-    for (let m = 0; m <= LE; m++) {
+    for (let m = 0; m <= L1; m++) {
       if (m) {
         sp = m == 1 ? si : sp * si * si;
         I = ze > 1 ? IM[m] : ((2 * m - 1) * I - sp * co) / (2 * m);
@@ -219,9 +184,9 @@ const Field = (L = 5, nt = 7, np = 14) => {
       P[m][m] = pm;
       P[m + 1][m] = mu * (2 * m + 1) * pm;
       for (let l = m + 2; l <= K; l++) P[l][m] = ((2 * l - 1) * mu * P[l - 1][m] - (l + m - 1) * P[l - 2][m]) / (l - m);
-      for (let l = m; l <= LE; l++) dP[l][m] = ((l + 1) * mu * P[l][m] - (l - m + 1) * P[l + 1][m]) / mm;
+      for (let l = m; l <= L1; l++) dP[l][m] = ((l + 1) * mu * P[l][m] - (l - m + 1) * P[l + 1][m]) / mm;
       const q0 = cm * I;
-      if (ze < safe) {
+      if (ze < SAFE) {
         q[m][m] = q0;
         q[m + 1][m] = 1 / cm - (2 * m + 1) * ze * q0;
         for (let l = m + 1; l < K; l++)
@@ -246,17 +211,17 @@ const Field = (L = 5, nt = 7, np = 14) => {
         const f = q0 / q[m][m];
         for (let l = m; l <= K; l++) q[l][m] *= f;
       }
-      for (let l = m; l <= LE; l++) dq[l][m] = -((l - m + 1) * q[l + 1][m] + (l + 1) * ze * q[l][m]) / zz1;
+      for (let l = m; l <= L1; l++) dq[l][m] = -((l - m + 1) * q[l + 1][m] + (l + 1) * ze * q[l][m]) / zz1;
     }
-    const cp = x / rho0,
-      sn = y / rho0;
+    const cp = x / rho,
+      sn = y / rho;
     CO[0] = 1;
     SI[0] = 0;
-    for (let m = 1; m <= LE; m++) {
+    for (let m = 1; m <= L1; m++) {
       CO[m] = CO[m - 1] * cp - SI[m - 1] * sn;
       SI[m] = SI[m - 1] * cp + CO[m - 1] * sn;
     }
-    for (let i = 0; i < ne; i++) {
+    for (let i = 0; i < NN; i++) {
       const l = iL[i],
         m = iM[i],
         s = iS[i],
@@ -270,31 +235,12 @@ const Field = (L = 5, nt = 7, np = 14) => {
         dz = az * zz + am * mz,
         t = s ? SI[m] : CO[m],
         dt = s ? m * CO[m] : -m * SI[m];
-      const e = (sq * A * dt) / rho0,
-        k = 3 * (o + i),
-        er = sq * la * (cx * dr - sx * dz) + lr * A,
-        ez = sq * la * (cx * dz + sx * dr) + lz * A;
-      H[o + i] = sq * A * t;
-      G[k] = er * t * cp - e * sn;
-      G[k + 1] = er * t * sn + e * cp;
-      G[k + 2] = ez * t;
-    }
-    if (cut) {
-      // subtract the net flux at infinity from every basis function except the first
-      const c = charge(cut),
-        h = H[o],
-        a = G[3 * o],
-        b = G[3 * o + 1],
-        d = G[3 * o + 2];
-      for (let l = 1; l <= LE; l++) {
-        const i = l * l,
-          k = 3 * (o + i),
-          f = c[l];
-        H[o + i] -= f * h;
-        G[k] -= f * a;
-        G[k + 1] -= f * b;
-        G[k + 2] -= f * d;
-      }
+      const e = (A * dt) / rho,
+        k = 3 * (o + i);
+      H[o + i] = A * t;
+      G[k] = dr * t * cp - e * sn;
+      G[k + 1] = dr * t * sn + e * cp;
+      G[k + 2] = dz * t;
     }
   };
   const memo = make => {
@@ -306,16 +252,6 @@ const Field = (L = 5, nt = 7, np = 14) => {
       return v;
     };
   };
-  // Net flux at infinity of each basis function: the inversion for a dome maps infinity to the point (0, 0, -1/tan(cut/2)).
-  const charge = memo(cut => {
-    const h = new Float64Array(NN),
-      g = new Float64Array(3 * NN),
-      c = new Float64Array(LL + 1);
-    basis([1e-7, 0, -1 / Math.tan(cut / 2)], -cut, h, g, 0, 0, 1);
-    for (let l = 0; l <= LL; l++) c[l] = h[l * l] / h[0];
-    return c;
-  });
-
   // Linear algebra.
   const pinv = (A, m, n) => {
     // returns the pseudoinverse of the m x n matrix A by orthogonalising its columns
@@ -383,7 +319,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
 
   // Vector potentials of the basis functions, with curl V_j = grad H_j. Writing H = d/dz K gives V = -z x grad K.
   // For l = m, H is written with in-plane derivatives of K. The coefficients of K come from a least-squares fit at
-  // 60 points. For a flat door two functions reproduce H up to rounding.
+  // 60 points. Two functions reproduce H up to rounding.
   const FIT = [];
   {
     let a = 0.3;
@@ -395,17 +331,15 @@ const Field = (L = 5, nt = 7, np = 14) => {
       FIT.push([r * Math.cos(f), r * Math.sin(f), (i & 1 ? 1 : -1) * (0.12 + 0.9 * ((i * 0.7548777) % 1))]);
     }
   }
-  const curlTable = memo(cut => {
-    const ne = cut ? NN : NF,
-      top = cut ? LL : L1,
-      vj = [],
+  const curlTable = (() => {
+    const vj = [],
       vi = [],
       vf = [],
       n = FIT.length;
     const pts = FIT.map(y => {
       const h = new Float64Array(NN),
         g = new Float64Array(3 * NN);
-      basis(y, wrap(angle(y) - cut) + cut, h, g, 0, cut);
+      basis(y, angle(y), h, g);
       return [h, g];
     });
     const put = (j, e, k, f) => {
@@ -431,8 +365,8 @@ const Field = (L = 5, nt = 7, np = 14) => {
         const j0 = at[l + ',' + m + ',0'],
           rhs = pts.map(([h]) => h[j0]),
           ls = [];
-        if (m == 0 || (!cut && l > m)) {
-          for (let q = m; q <= top; q++) if (cut || Math.abs(q - l) == 1) ls.push(q);
+        if (m == 0 || l > m) {
+          for (let q = m; q <= L1; q++) if (Math.abs(q - l) == 1) ls.push(q);
           const c = fit(
             ls.map(q => pts.map(([, g]) => g[3 * at[q + ',' + m + ',0'] + 2])),
             rhs
@@ -444,7 +378,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
         const n1 = m - 1,
           A = (q, s) => (n1 == 0 && s ? -1 : at[q + ',' + n1 + ',' + s]),
           dv = (g, k, d) => (k < 0 ? 0 : g[3 * k + d]); // H_c = dx K_c - dy K_s, H_s = dx K_s + dy K_c
-        for (let q = n1; q <= top; q++) if (cut || q == n1 || q == n1 + 2) ls.push(q);
+        for (let q = n1; q <= L1; q++) if (q == n1 || q == n1 + 2) ls.push(q);
         const c = fit(
           ls.map(q => pts.map(([, g]) => dv(g, A(q, 0), 0) - dv(g, A(q, 1), 1))),
           rhs
@@ -459,10 +393,10 @@ const Field = (L = 5, nt = 7, np = 14) => {
           put(js, 1, A(q, 0), k);
         });
       }
-    return { vj: Int32Array.from(vj), vi: Int32Array.from(vi), vf: Float64Array.from(vf), ne };
-  });
-  const curlOf = (co, cut) => {
-    const { vj, vi, vf, ne } = curlTable(cut),
+    return { vj: Int32Array.from(vj), vi: Int32Array.from(vi), vf: Float64Array.from(vf), ne: NN };
+  })();
+  const curlOf = co => {
+    const { vj, vi, vf, ne } = curlTable,
       K = new Float64Array(3 * ne);
     for (let n = 0; n < vj.length; n++) K[vi[n]] += co[vj[n]] * vf[n];
     return K;
@@ -487,11 +421,9 @@ const Field = (L = 5, nt = 7, np = 14) => {
     t[2] = c;
   };
 
-  // For each value of cut: the sample points of the door, the basis functions on both of its faces, and the pseudoinverses of the
-  // three least-squares systems.
-  const TN = (n => {
-    const x = [];
-    for (let i = 0; i < n; i++) {
+  // Points t in (0, 1) and weights of the Gauss rule
+  const gauss = n =>
+    Array.from({ length: n }, (_, i) => {
       let z = Math.cos((PI * (i + 0.75)) / (n + 0.5)),
         d;
       for (let k = 0; k < 50; k++) {
@@ -505,19 +437,71 @@ const Field = (L = 5, nt = 7, np = 14) => {
         d = (n * (z * a - b)) / (z * z - 1);
         z -= a / d;
       }
-      x.push((1 + z) / 2);
+      return [(1 + z) / 2, 1 / ((1 - z * z) * d * d)];
+    });
+  // The sample points of a door in rows from the centre to the rim, t = 0 at the rim. In a flat door every second row is turned
+  // by half a step. In a bulging one opposite points lie on one line through the centre.
+  const grid = (nt, np, turned) => {
+    const TT = [],
+      AZ = [],
+      WT = [];
+    for (const [t, w] of gauss(nt))
+      for (let k = 0; k < np; k++) {
+        AZ.push((TAU * (k + 0.5 * (turned * (TT.length / np) % 2))) / np);
+        TT.push(t);
+        WT.push((w * TAU) / np);
+      }
+    return { nt, np, TT, AZ, WT };
+  };
+  const FLAT = grid(nt, np, 1),
+    BENT = grid(8, 16, 0),
+    MOST = Math.max(M, BENT.TT.length);
+  // How the fields of both mouths are joined on a door. At the door the sum S_j of a basis function on both faces has no edge at
+  // the rim, and the difference D_j vanishes there. For harmonic functions F without an edge, Green's formula says that
+  //   int (F dD_l/dn - D_l dF/dn)
+  // is the same for every surface on the rim. It gives the shares c_j in F = sum c_j S_j from the values and slopes of F on the
+  // surface in use. Shares of higher orders do not enter. The same holds with S and D exchanged.
+  const inverse = (A, n) => {
+    const f = lu(A, n),
+      o = new Float64Array(n * n);
+    for (let j = 0; j < n; j++) {
+      const e = new Float64Array(n);
+      e[j] = 1;
+      solve(f, e);
+      for (let i = 0; i < n; i++) o[i * n + j] = e[i];
     }
-    return x;
-  })(nt);
-  const TT = [],
-    AZ = [];
-  for (const t of TN)
-    for (let k = 0; k < np; k++) {
-      AZ.push((TAU * (k + 0.5 * ((TT.length / np) % 2))) / np);
-      TT.push(t);
-    }
+    return o;
+  };
+  const green = (F, G, area, M) => {
+    // F and G: values and slopes of the functions to fit and of those to multiply with, one row of 2 M numbers for each
+    const A = new Float64Array(N * N),
+      P = new Float64Array(2 * M * N),
+      o = new Float64Array(2 * M * N);
+    for (let l = 0; l < N; l++)
+      for (let i = 0; i < M; i++) {
+        P[l * 2 * M + i] = area[i] * G[l * 2 * M + M + i];
+        P[l * 2 * M + M + i] = -area[i] * G[l * 2 * M + i];
+      }
+    for (let l = 0; l < N; l++) for (let j = 0; j < N; j++) A[l * N + j] = line(P, l * 2 * M, F, j * 2 * M, 2 * M);
+    const B = inverse(A, N);
+    for (let l = 0; l < N; l++)
+      for (let j = 0; j < N; j++) for (let i = 0; i < 2 * M; i++) o[l * 2 * M + i] += B[l * N + j] * P[j * 2 * M + i];
+    return o;
+  };
+  // Integrals from the centre to the points s of a line through it, for a function given at these points
+  const primitive = s => {
+    const n = s.length,
+      g = gauss(n).map(([t, w]) => [t, w]);
+    return s.map(b =>
+      s.map((p, j) => g.reduce((q, [t, w]) => q + w * b * s.reduce((v, r, k) => (k == j ? v : (v * (t * b - r)) / (p - r)), 1), 0))
+    );
+  };
+
+  // For each angle of the door: the sample points, the basis functions on both of its faces, and the tables that join the fields.
   const door = memo(cut => {
-    const a = Math.tan(cut / 2),
+    const { nt, np, TT, AZ, WT } = cut ? BENT : FLAT,
+      M = TT.length,
+      a = Math.tan(cut / 2),
       Y = [],
       nn = [],
       F = [[], []],
@@ -551,7 +535,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
       for (const f of [0, 1]) {
         const h = new Float64Array(NN),
           g = new Float64Array(3 * NN);
-        basis(y, cut + (f ? -PI : PI), h, g, 0, cut);
+        basis(y, cut + (f ? -PI : PI), h, g);
         F[f].push([h, g]);
       }
     }
@@ -575,7 +559,65 @@ const Field = (L = 5, nt = 7, np = 14) => {
         C[j * 2 * M + M + i] = t * 0.5 * dot(m, add(a, b, -1));
       }
     }
-    // PG fits gradients. PS and PD fit value and slope, for the sum and the difference of the two faces
+    // PG fits gradients. PS and PD fit value and slope, for the sum and the difference of the two faces. mean, wt and wn give the
+    // constant part of a function from its values and slopes, less that of every basis function.
+    const G = new Float64Array(3 * M * NN),
+      // the first function has the same sum S0 on both faces everywhere, so its share is the constant part of a function
+      S0 = F[0][0][0][0] + F[1][0][0][0],
+      tables = (PG, PS, PD) => ({
+        cut,
+        Y,
+        nn,
+        F,
+        PG,
+        PS,
+        PD,
+        M,
+        G,
+        ne: NN,
+        way,
+        mean: Float64Array.from({ length: N }, (_, j) => (j ? 0 : S0)),
+        wt: PS.slice(0, M).map(v => v * S0),
+        wn: PS.slice(M, 2 * M).map(v => v * S0)
+      });
+    for (const f of [0, 1]) F[f].forEach(([, g], i) => g.forEach((v, j) => (G[3 * i * NN + j] += v)));
+    if (cut) {
+      const area = TT.map((t, i) => (WT[i] * t * (1 + a * a) ** 2) / (1 + a * a * (1 - t * t)) ** 2);
+      for (let j = 0; j < N; j++)
+        for (let i = 0; i < M; i++)
+          for (const T of [B, C]) {
+            T[j * 2 * M + i] /= Math.sqrt(TT[i]);
+            T[j * 2 * M + M + i] /= TT[i] * 0.5;
+          }
+      const PS = green(B, C, area, M),
+        PD = green(C, B, area, M),
+        PG = new Float64Array(3 * M * n),
+        // the change of the potential from the centre to every point follows from the gradient along the lines through the centre
+        rows = Array.from({ length: nt }, (_, e) => Math.sqrt(1 - TT[e * np] ** 2)),
+        I = primitive([...rows, ...rows.map(v => -v)]);
+      for (let l = 0; l < n; l++)
+        for (let e = 0; e < nt; e++)
+          for (let q = 0; q < np; q++) {
+            const i = e * np + q,
+              f = PS[(l + 1) * 2 * M + i],
+              m = PS[(l + 1) * 2 * M + M + i];
+            for (let d = 0; d < 3; d++) PG[l * 3 * M + 3 * i + d] += m * nn[i][d];
+            for (let c = 0; c < 2 * nt; c++) {
+              const o = (c % nt) * np + ((q + (c < nt ? 0 : np / 2)) % np), // the point on the line, seen in the direction of i
+                r = rows[c % nt],
+                b = 1 + a * a * r * r,
+                k = (f * I[e][c] * (1 + a * a)) / b / b,
+                s = c < nt ? 1 : -1;
+              const T = [
+                (1 - a * a * r * r) * Math.cos(AZ[i]),
+                (1 - a * a * r * r) * Math.sin(AZ[i]),
+                2 * a * r * s
+              ];
+              for (let d = 0; d < 3; d++) PG[l * 3 * M + 3 * o + d] += k * T[d];
+            }
+          }
+      return tables(PG, PS, PD);
+    }
     const PG = pinv(A, 3 * M, n),
       PS = pinv(B, 2 * M, N),
       PD = pinv(C, 2 * M, N);
@@ -589,18 +631,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
           P[j * 2 * M + M + i] *= t * 0.5;
         }
       }
-    // Added up over both faces: the mean of the basis functions over the door, with the weights wt, and their gradients at every point.
-    const ne = cut ? NN : NF,
-      all = TT.reduce((a, b) => a + b),
-      wt = Float64Array.from(TT, t => t / all),
-      mean = new Float64Array(N),
-      G = new Float64Array(3 * M * ne);
-    for (const f of [0, 1])
-      F[f].forEach(([h, g], i) => {
-        for (let j = 0; j < N; j++) mean[j] += wt[i] * h[j];
-        for (let j = 0; j < 3 * ne; j++) G[3 * i * ne + j] += g[j];
-      });
-    return { cut, Y, nn, F, PG, PS, PD, wt, mean, G, ne, way };
+    return tables(PG, PS, PD);
   });
 
   // Sets up two linear systems for a given position of the mouths and factors them. Each motion of the mouths then
@@ -608,9 +639,9 @@ const Field = (L = 5, nt = 7, np = 14) => {
   // buffers for two positions of the mouths: the current one and one a moment later
   const pool = [0, 1].map(() =>
     [0, 1].map(() => ({
-      H: new Float64Array(M * NN),
-      G: new Float64Array(3 * M * NN),
-      R: new Float64Array(3 * M * NN)
+      H: new Float64Array(MOST * NN),
+      G: new Float64Array(3 * MOST * NN),
+      R: new Float64Array(3 * MOST * NN)
     }))
   );
   // Scalar product of A from a and B from b. Four sums side by side are much faster than one.
@@ -631,6 +662,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
   };
   const place = (g, cut, w = 0, base) => {
     const D = door(cut),
+      M = D.M,
       pts = g.map(q => D.Y.map(y => lab(q, y))),
       n = N - 1,
       W = 3 * M,
@@ -658,7 +690,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
         }
         for (let i = 0; i < M; i++) {
           const y = rel(o, pts[k][i]);
-          basis(y, near ? AN[i] : wrap(angle(y) - cut) + cut, H, G, i * NN, cut);
+          basis(y, near ? AN[i] : wrap(angle(y) - cut) + cut, H, G, i * NN);
           for (let j = 0, c = 3 * i * NN; j < N; j++, c += 3) {
             const x = G[c],
               y = G[c + 1],
@@ -705,7 +737,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
     return { g, cut, D, blocks: X, pts, byGrad: lu(A, n), byValue: lu(B, N) };
   };
   const byGrad = (S, b) => {
-    const PG = S.D.PG,
+    const { PG, M } = S.D,
       W = 3 * M,
       o = new Float64Array(N - 1),
       c = new Float64Array(N);
@@ -752,14 +784,19 @@ const Field = (L = 5, nt = 7, np = 14) => {
   const constant = (S, e, c) => {
     const { D, blocks: X } = S;
     let s = -sum1(D.mean, 0, c);
-    for (let i = 0; i < M; i++) s += D.wt[i] * (dot(e, D.Y[i]) + sum1(X[0].H, i * NN, c) + sum1(X[1].H, i * NN, c));
+    for (let i = 0; i < D.M; i++) {
+      s += D.wt[i] * (dot(e, D.Y[i]) + sum1(X[0].H, i * NN, c) + sum1(X[1].H, i * NN, c));
+      let g = e;
+      for (const { R } of X) for (let j = 1, t = 3 * (i * NN + 1); j < N; j++, t += 3) g = add(g, [R[t], R[t + 1], R[t + 2]], c[j]);
+      s += D.wn[i] * dot(g, D.nn[i]);
+    }
     return s;
   };
   // The jump of the gradient part of A at the door for the relative angular velocity e. K belongs to its vector potential.
   const spun = (S, e, K, b) => {
     const { D, blocks: X } = S,
       t = [0, 0, 0];
-    for (let i = 0; i < M; i++) {
+    for (let i = 0; i < D.M; i++) {
       const w = cr(e, D.Y[i]);
       curlAt(D.G, i * D.ne, K, t);
       for (let d = 0; d < 3; d++) w[d] -= 2 * t[d];
@@ -781,12 +818,13 @@ const Field = (L = 5, nt = 7, np = 14) => {
   // relative velocity. A steady motion without turning then has no effect on a ball, for tilted mouths as well.
   const flow = (S, g) => {
     const [p, q] = g,
+      { M } = S.D,
       Om = add(tv(q.Q, q.O), tv(p.Q, p.O), -1),
       dV = add(tv(q.Q, q.V), tv(p.Q, p.V), -1),
       b = new Float64Array(3 * M),
       same = e => b.map((_, i) => e[i % 3]),
       a = byGrad(S, same(Om)),
-      K = curlOf(a, S.cut);
+      K = curlOf(a);
     spun(S, Om, K, b);
     for (let i = 0; i < 3 * M; i++) b[i] += dV[i % 3];
     return {
@@ -894,6 +932,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
   // The harmonic function E with E1 - E2 = -j at the door, in value and in slope. j[f] lists both for the points of the face f.
   const mend = (S, j) => {
     const { D } = S,
+      { M } = D,
       V = 2 * M;
     // u is the difference and v the sum of the coefficients of the two mouths
     const u = new Float64Array(N),
@@ -950,12 +989,13 @@ const Field = (L = 5, nt = 7, np = 14) => {
       c2 = flow(T, later),
       rate = (a, b) => a.map((v, j) => (b[j] - v) / h),
       da = rate(co.a, c2.a);
-    S.dco = { al: rate(co.al, c2.al), K: curlOf(da, cut) };
+    S.dco = { al: rate(co.al, c2.al), K: curlOf(da) };
     S.X = co.X;
     S.dX = (c2.X - co.X) / h;
     // The remaining part E of phi is harmonic. Its jump in value makes L equal on both sides of the door, and its
     // jump in slope makes the acceleration equal.
     const { D } = S,
+      { M } = D,
       [p, q] = g,
       R = mt(q.Q, p.Q),
       Rt = v => tv(R, v),
@@ -1009,7 +1049,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
         t = angle(y),
         c = S.cut,
         E = S.E[k];
-      basis(y, ang ? ang[k] + wrap(t - ang[k]) : wrap(t - c) + c, bH, bG, 0, c);
+      basis(y, ang ? ang[k] + wrap(t - ang[k]) : wrap(t - c) + c, bH, bG);
       gather(S, k, x, bH, bG, 0);
       let a = 0,
         b = 0,
@@ -1026,7 +1066,7 @@ const Field = (L = 5, nt = 7, np = 14) => {
     const s = gathered();
     return { w: s.w, g: add(s.g, e, -1), A: s.A, phi: ph + s.phi, pot: ph + ks.da };
   };
-  return { L, N, M, charge, curlTable, door, now, field, angles };
+  return { L, N, curlTable, door, now, field, angles };
 };
 Object.assign(Field, { angle, wrap, dot, cr, add, sc, mv, tv, mul, mt, turn, rel, lab, vat, thru, thruV });
 if (typeof module != 'undefined') module.exports = Field;

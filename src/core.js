@@ -28,11 +28,12 @@ const Core = wasm => {
       return s.id;
     }
     const D = F.door(cut),
-      T = F.curlTable(cut),
-      { M, N } = F,
-      id = L.length < 8 ? ex.door_new(F.L, M, D.way.length, 2 * N * (F.L + 5)) : L.shift().id;
+      T = F.curlTable,
+      { N } = F,
+      { M } = D,
+      id = L.length < 8 ? ex.door_new(F.L, 128, D.way.length + 640, 2 * N * (F.L + 5)) : L.shift().id;
     if (id < 0) throw Error('no room for more doors');
-    ex.door_set(id, cut, T.vj.length, T.ne);
+    ex.door_set(id, cut, M, D.way.length, T.vj.length, T.ne);
     L.push({ key, id });
     let w = 0;
     const put = v => {
@@ -50,7 +51,7 @@ const Core = wasm => {
     put(D.G);
     put(T.vf);
     put(D.way.flatMap(v => v[2]));
-    put(cut ? F.charge(cut) : new Float64Array(F.L + 5));
+    put(D.wn);
     ints(T.vj);
     ints(T.vi);
     ints(D.way.map(v => v[0]));

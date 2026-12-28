@@ -2917,7 +2917,7 @@
     };
     // builds the tables for curved surfaces while nothing else happens
     const todo = [];
-    for (let i = 1; i <= 29; i++) todo.push(i * 0.05, -i * 0.05);
+    for (let i = 1; i <= 20; i++) todo.push((i * Math.PI) / 40, (-i * Math.PI) / 40);
     const more = d => {
       if ((d?.timeRemaining?.() ?? 5) > 4) {
         const c = todo.shift();

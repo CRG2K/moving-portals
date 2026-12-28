@@ -12,13 +12,13 @@
 enum { MAXB = 420, MAXL = 2600, MAXR = 5200 };
 static const D BIG = 1e30;
 
-// The surface on which a door lies is a free choice, as only the rims are real. Two surfaces are in use. Beads are given in the coordinates
-// of the present doors, which lie at the angle W.cut and can bulge. Everything fixed in the room is given in room coordinates, which belong
-// to the flattest doors, at the angle of the tables. The two differ only for places between both surfaces.
+// The surface on which a door lies is a free choice, as only the rims are real. The present doors lie at the angle W.cut and can bulge.
+// Beads are given in their coordinates, and the solver joins the fields of both sides on them. Everything fixed in the room is given in
+// room coordinates, which belong to the flattest doors. The two differ only for places between both surfaces.
 // A bead is a ball or one point of a body. ang: angles around both rims, followed along the path of the bead; pin: 1 held at the place
 // `at` in the room, 2 vanishing; wire: axis of the room along which it slides, or -1; part: number of its body.
-// home: the n doors that lead from its place to its room coordinates; side: its angles there.
-typedef struct { D x[3], v[3], f[3], ang[2], at[3], side[2], m, r; int pin, in, wire, part, n, home[4]; } Bead;
+// home: the n doors that lead from its place to its room coordinates.
+typedef struct { D x[3], v[3], f[3], ang[2], at[3], m, r; int pin, in, wire, part, n, home[4]; } Bead;
 // A link leads from bead a to bead b through the doors w[0], w[1], ...
 typedef struct { int a, b, slack, show, nw, w[6]; D len, r; } Link;
 typedef struct { Pose g[2]; D V[2][3], O[2][3]; } Mouths; // places, velocities and angular velocities
@@ -103,8 +103,8 @@ static int sweep(D *x, D *ang, D to, int *w) {
   return n;
 }
 static void find_home(Bead *b) {
-  D x[3] = {b->x[0], b->x[1], b->x[2]};
-  b->side[0] = b->ang[0], b->side[1] = b->ang[1], b->n = sweep(x, b->side, flat, b->home);
+  D x[3] = {b->x[0], b->x[1], b->x[2]}, ang[2] = {b->ang[0], b->ang[1]};
+  b->n = sweep(x, ang, flat, b->home);
 }
 static void go_home(const Bead *b, D *x, D *v) { for (int j = 0; j < b->n; j++) pass(b->home[j], x, v); }
 static void go_back(const Bead *b, D *x, D *v) { for (int j = b->n - 1; j >= 0; j--) pass(b->home[j] ^ 1, x, v); }
@@ -142,41 +142,26 @@ static void motion(const Mouths *m, Motion *o) {
   split(m->V, o->U, o->V);
   for (int i = 0; i < 3; i++) o->C[i] = (m->g[0].c[i] + m->g[1].c[i]) / 2, o->O[0][i] = m->O[0][i], o->O[1][i] = m->O[1][i];
 }
-// A and phi of the flow f at the point y, given in the coordinates of the bead b. The solver has joined both sides at the flattest doors.
-// Its sums are most exact on the side to which they belong, so a point between the doors is brought there. The two sides of a door see
-// the same velocity v + A relative to it: that gives A here.
-static void flow_via(const Flow *f, const D *y, const Bead *b, D *A, D *phi) {
-  const Pose *g = f->S->g;
-  D x[3] = {y[0], y[1], y[2]}, u[4][3], q[3], c[3], d[3];
-  for (int j = 0; j < b->n; j++) { // u: the velocity of the other mouth less that of this one, at the point
-    const int k = b->home[j], o = k ^ 1;
-    rel(g + k, x, q), cross(f->o[o], q, c), cross(f->o[k], q, d);
-    for (int i = 0; i < 3; i++) u[j][i] = f->v[o][i] + c[i] - f->v[k][i] - d[i];
-    lab(g + o, q, x);
-  }
-  flow_at(f, x, b->side, A, phi);
-  for (int j = b->n - 1; j >= 0; j--) tv(g[b->home[j] ^ 1].Q, A, q), axpy(q, 1, u[j]), mv(g[b->home[j]].Q, q, A);
-}
 // The fields at the start, in the middle and at the end of a step (e = 0, 1, 2). The middle is the mean of the fields for the places at the
 // start, f[0][1], and at the end, f[1][0], both with the mean motion. The fields of mouths at rest are the same at all times.
 typedef struct { Flow f[2][2]; int rest; } Span;
-static void span_at(const Span *s, int e, const D *y, const Bead *b, D *A, D *phi) {
+static void span_at(const Span *s, int e, const D *y, const D *ang, D *A, D *phi) {
   if (s->rest) e = 0;
-  flow_via(e < 2 ? &s->f[0][e] : &s->f[1][1], y, b, A, phi);
+  flow_at(e < 2 ? &s->f[0][e] : &s->f[1][1], y, ang, A, phi);
   if (e != 1) return;
   D a[3], f;
-  flow_via(&s->f[1][0], y, b, a, &f);
+  flow_at(&s->f[1][0], y, ang, a, &f);
   for (int i = 0; i < 3; i++) A[i] = (A[i] + a[i]) / 2;
   *phi = (*phi + f) / 2;
 }
-static void push(const Span *s, int e, const D *y, const Bead *b, const D *p, D *v, D *dp) { // velocity, and change of the momentum
+static void push(const Span *s, int e, const D *y, const D *ang, const D *p, D *v, D *dp) { // velocity, and change of the momentum
   D A[3], phi;
-  span_at(s, e, y, b, A, &phi), sub(p, A, v);
+  span_at(s, e, y, ang, A, &phi), sub(p, A, v);
   for (int i = 0; i < 3; i++) {
     D x[3] = {y[0], y[1], y[2]}, L[2];
     for (int q = 0; q < 2; q++) {
       x[i] = y[i] + (q ? -2e-4 : 2e-4);
-      span_at(s, e, x, b, A, &phi);
+      span_at(s, e, x, ang, A, &phi);
       L[q] = dot(v, A) + dot(A, A) / 2 - phi;
     }
     dp[i] = (L[0] - L[1]) / 4e-4;
@@ -189,14 +174,14 @@ static void fly(const Span *s, const Motion *a, const Motion *b, D T, Bead *q) {
   const int body = q->part && q->wire < 0, stages = body ? 2 : 4;
   D y[3], p[3], A[3], phi, k[4][3], l[4][3];
   sub(q->x, a->C, y), sub(q->v, a->U, p);
-  span_at(s, 0, y, q, A, &phi), axpy(p, 1, A);
+  span_at(s, 0, y, q->ang, A, &phi), axpy(p, 1, A);
   for (int j = 0; j < stages; j++) {
     D u[3] = {y[0], y[1], y[2]}, v[3] = {p[0], p[1], p[2]};
     if (j) axpy(u, at[j] * T / 2, k[j - 1]), axpy(v, at[j] * T / 2, l[j - 1]);
-    push(s, at[j], u, q, v, k[j], l[j]);
+    push(s, at[j], u, q->ang, v, k[j], l[j]);
   }
   for (int j = 0; j < stages; j++) axpy(y, T * weight[body][j], k[j]), axpy(p, T * weight[body][j], l[j]);
-  span_at(s, 2, y, q, A, &phi);
+  span_at(s, 2, y, q->ang, A, &phi);
   for (int c = 0; c < 3; c++) q->x[c] = y[c] + b->C[c], q->v[c] = p[c] - A[c] + b->U[c] + T * q->f[c] / q->m;
 }
 static int resting(void) {
@@ -317,6 +302,20 @@ static void remember(D T, int rest) {
 }
 static D PT[9 * 4096]; // in: points; out: acceleration of a ball at rest, velocity of space, rotation of space
 EXPORT(points) D *points(void) { return PT; }
+// A and phi of the flow f at the point y with the angles ang, given in room coordinates. w: the n doors that lead from there to the present
+// coordinates, in which the field is known. The two sides of a door see the same velocity v + A relative to it, which gives A here.
+static void flow_via(const Flow *f, const D *y, const D *ang, const int *w, int n, D *A, D *phi) {
+  const Pose *g = f->S->g;
+  D x[3] = {y[0], y[1], y[2]}, u[4][3], q[3], c[3], d[3];
+  for (int j = 0; j < n; j++) { // u: the velocity of the other mouth less that of this one, at the point
+    const int k = w[j], o = k ^ 1;
+    rel(g + k, x, q), cross(f->o[o], q, c), cross(f->o[k], q, d);
+    for (int i = 0; i < 3; i++) u[j][i] = f->v[o][i] + c[i] - f->v[k][i] - d[i];
+    lab(g + o, q, x);
+  }
+  flow_at(f, x, ang, A, phi);
+  for (int j = n - 1; j >= 0; j--) tv(g[w[j] ^ 1].Q, A, q), axpy(q, 1, u[j]), mv(g[w[j]].Q, q, A);
+}
 // cut: angle of the doors to whose coordinates the points belong. A ball at rest is at rest in these coordinates.
 EXPORT(field_at) void field_at(int m, D cut) {
   static Flow f, was, change, room; // for the present motion, for the same motion at the start of the step, for the acceleration, seen from the room
@@ -329,22 +328,21 @@ EXPORT(field_at) void field_at(int m, D cut) {
   flow_build(S, o.V, o.O, G, &f), flow_build(S, a, acc.O, none, &change), flow_build(S, now.V, now.O, none, &room);
   if (!acc.rest) flow_build(CF[1], o.V, o.O, none, &was);
   for (int q = 0; q < m; q++) {
-    Bead b;
-    D *p = PT + 9 * q, y[3], A[3], Ar[3], At[3], Aw[3], dA[3][3], phi;
+    int w[4];
+    D *p = PT + 9 * q, z[3] = {p[0], p[1], p[2]}, ang[2], y[3], A[3], Ar[3], At[3], Aw[3], dA[3][3], phi;
     sub(p, o.C, y);
-    for (int c = 0; c < 3; c++) b.x[c] = p[c];
-    for (int k = 0; k < 2; k++) b.ang[k] = follow(now.g + k, p, cut);
-    find_home(&b);
-    flow_via(&f, y, &b, A, &phi), flow_via(&room, y, &b, Ar, &phi), flow_via(&change, y, &b, At, &phi);
+    for (int k = 0; k < 2; k++) ang[k] = follow(now.g + k, z, cut);
+    const int n = sweep(z, ang, W.cut, w);
+    flow_via(&f, y, ang, w, n, A, &phi), flow_via(&room, y, ang, w, n, Ar, &phi), flow_via(&change, y, ang, w, n, At, &phi);
     if (!acc.rest) { // the fields also change because the mouths move
-      flow_via(&was, y, &b, Aw, &phi);
+      flow_via(&was, y, ang, w, n, Aw, &phi);
       for (int i = 0; i < 3; i++) At[i] += (A[i] - Aw[i]) / acc.T;
     }
     for (int i = 0; i < 3; i++) {
       D L[2], h[2][3], x[3] = {y[0], y[1], y[2]};
       for (int s = 0; s < 2; s++) {
         x[i] = y[i] + (s ? -e : e);
-        flow_via(&f, x, &b, h[s], &phi);
+        flow_via(&f, x, ang, w, n, h[s], &phi);
         L[s] = dot(h[s], h[s]) / 2 - dot(o.U, h[s]) - phi; // a ball at rest in the room has the velocity -U in the frame of the midpoint
       }
       for (int j = 0; j < 3; j++) dA[i][j] = (h[0][j] - h[1][j]) / (2 * e);
@@ -360,7 +358,7 @@ EXPORT(field_at) void field_at(int m, D cut) {
 // links, 12 numbers each: bead a, bead b, length, radius, slack, visible, number of doors between them, doors5
 // params: 0 T, 1 number of beads, 2 number of links, 3 tables of the door, 4 door angle, 5 uniform gravity everywhere (as in the games), 6-8 gravity,
 // 9-11 room, 12 rim, 13 wall, 14 friction, 15 bounce, 16 and 52 the two mouths: c3 Q9 V3 O3 at the start and the same at the end of the step.
-// The core writes the beads, the doors of the links, 88 number of passages, 89 number of sounds.
+// 90 angle of the flattest doors. The core writes the beads, the doors of the links, 88 number of passages, 89 number of sounds.
 static D BEADS[MAXB * 16], LINKS[MAXL * 12], PARAMS[96];
 EXPORT(beads) D *beads(void) { return BEADS; }
 EXPORT(links) D *links(void) { return LINKS; }
@@ -374,7 +372,7 @@ static void read_mouth(const D *p, Mouths *m, int k) {
 static void read_state(void) {
   const D *P = PARAMS;
   nb = (int)P[1], nl = (int)P[2], door = (int)P[3], nev = nhit = 0;
-  flat = DOORS[door].cut, SC[FLAT][0] = sin(flat), SC[FLAT][1] = cos(flat), SC[BENT][0] = sin(P[4]), SC[BENT][1] = cos(P[4]);
+  flat = P[90], SC[FLAT][0] = sin(flat), SC[FLAT][1] = cos(flat), SC[BENT][0] = sin(P[4]), SC[BENT][1] = cos(P[4]);
   W.cut = P[4], W.game = P[5] != 0, W.rim = P[12], W.wall = P[13], W.rub = P[14], W.bounce = P[15];
   for (int i = 0; i < 3; i++) W.G[i] = P[6 + i], W.room[i] = P[9 + i];
   for (int k = 0; k < 2; k++) read_mouth(P + 16 + 36 * k, &start, k), read_mouth(P + 34 + 36 * k, &end, k);

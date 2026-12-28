@@ -26,24 +26,14 @@ void basis_init(void) {
       }
 }
 
-// Values H and gradients G of the basis functions at p, in the axes of the disc. ang0 is the angle around the rim, continued past pi.
-static void basis(const Door *d, const D *p, D ang0, D *H, D *G) {
-  const D cut = d->cut;
-  const int wide = cut != 0, LE = wide ? d->L + 4 : d->L + 1, K = LE + 1, ne = d->ne;
+// Values H and gradients G of the basis functions at p, in the axes of the mouth. ang is the angle around the rim, continued past pi. The
+// functions belong to the rim, not to a door.
+static void basis(const Door *d, const D *p, D ang, D *H, D *G) {
+  const int LE = d->L + 1, K = LE + 1, ne = d->ne;
   static D P[LMAX + 3][LMAX + 3], dP[LMAX + 3][LMAX + 3], q[LMAX + 4][LMAX + 3], dq[LMAX + 3][LMAX + 3], IM[LMAX + 3], CO[LMAX + 2], SI[LMAX + 2];
   D off = sqrt(p[0] * p[0] + p[1] * p[1]);
   D x = off < 1e-5 ? (off ? p[0] / off * 1e-5 : 1e-5) : p[0], y = off < 1e-5 ? (off ? p[1] / off * 1e-5 : 0) : p[1];
-  D ang = ang0 - cut, z = p[2], rho = fmax(sqrt(x * x + y * y), 1e-9);
-  D sq = 1, la = 1, cx = 1, sx = 0, lz = 0, lr = 0;
-  const D rho0 = rho;
-  if (cut) {
-    D a = tan(cut / 2), u = 1 - a * z, v = a * rho, den = u * u + v * v;
-    D z1 = ((z + a) * u - a * rho * rho) / den;
-    la = (1 + a * a) / den, sq = sqrt(la);
-    cx = (u * u - v * v) / den, sx = 2 * u * v / den;
-    lz = sq * a * u / den, lr = -sq * a * v / den;
-    rho *= la, z = z1;
-  }
+  D z = p[2], rho = fmax(sqrt(x * x + y * y), 1e-9);
   int past = fabs(ang) > PI;
   if (fabs(z) < 1e-9) z = (ang < 0) != past ? -1e-9 : 1e-9;
   D r2 = rho * rho, sg = (z < 0 ? -1 : 1) * (past ? -1 : 1), u = r2 + z * z - 1, S = sqrt(u * u + 4 * z * z);
@@ -94,26 +84,18 @@ static void basis(const Door *d, const D *p, D ang0, D *H, D *G) {
     }
     for (int l = m; l <= LE; l++) dq[l][m] = -((l - m + 1) * q[l + 1][m] + (l + 1) * ze * q[l][m]) / zz1;
   }
-  D cp = x / rho0, sn = y / rho0;
+  D cp = x / rho, sn = y / rho;
   CO[0] = 1, SI[0] = 0;
   for (int m = 1; m <= LE; m++) CO[m] = CO[m - 1] * cp - SI[m - 1] * sn, SI[m] = SI[m - 1] * cp + CO[m - 1] * sn;
   for (int i = 0; i < ne; i++) {
     int l = TL[i], m = TM[i], s = TS[i];
     D n = TN[i], Pl = P[l][m], ql = q[l][m], A = Pl * ql * n, az = Pl * dq[l][m] * n, am = dP[l][m] * ql * n;
     D dr = az * zr + am * mr, dz = az * zz + am * mz, t = s ? SI[m] : CO[m], dt = s ? m * CO[m] : -m * SI[m];
-    D e = sq * A * dt / rho0, er = sq * la * (cx * dr - sx * dz) + lr * A, ez = sq * la * (cx * dz + sx * dr) + lz * A;
-    H[i] = sq * A * t;
-    G[3 * i] = er * t * cp - e * sn;
-    G[3 * i + 1] = er * t * sn + e * cp;
-    G[3 * i + 2] = ez * t;
-  }
-  if (cut) {
-    D h = H[0], a = G[0], b = G[1], c = G[2];
-    for (int l = 1; l <= LE; l++) {
-      int i = l * l;
-      D f = d->charge[l];
-      H[i] -= f * h, G[3 * i] -= f * a, G[3 * i + 1] -= f * b, G[3 * i + 2] -= f * c;
-    }
+    D e = A * dt / rho;
+    H[i] = A * t;
+    G[3 * i] = dr * t * cp - e * sn;
+    G[3 * i + 1] = dr * t * sn + e * cp;
+    G[3 * i + 2] = dz * t;
   }
 }
 
@@ -216,7 +198,7 @@ void cfg_build(Cfg *S, const Door *d, const Pose g[2]) {
       for (int j = 0; j < N; j++) {
         D r[3];
         mv(R, G + 3 * j, r);
-        X[j][i] += H[j], X[j][M + i] += dot(W, r), S->m[j] -= d->wt[i] * H[j];
+        X[j][i] += H[j], X[j][M + i] += dot(W, r), S->m[j] -= d->wt[i] * H[j] + d->wn[i] * dot(W, r);
         for (int a = 0; a < 3; a++) J[j][3 * i + a] += r[a];
       }
     }
@@ -246,7 +228,7 @@ static D potential(const Cfg *S, const D *j, D *c) {
   D b[3 * MMAX], s = 0;
   for (int i = 0; i < 3 * d->M; i++) b[i] = j[i % 3];
   by_grad(S, b, c);
-  for (int i = 0; i < d->M; i++) s += d->wt[i] * dot(j, d->Y + 3 * i);
+  for (int i = 0; i < d->M; i++) s += d->wt[i] * dot(j, d->Y + 3 * i) + d->wn[i] * dot(j, d->nn + 3 * i);
   return s - line(S->m + 1, c + 1, d->N - 1);
 }
 // The potential of A for discs that move without turning. A does not circulate from centre to centre in the frame of the midpoint,
