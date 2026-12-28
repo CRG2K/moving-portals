@@ -24,11 +24,16 @@ const PATHS = (() => {
         z = t < 0.4 ? 2.125 * t * t : t < T1 ? 0.34 + 1.7 * (t - 0.4) : 0.34 + 1.7 * (T1 - 0.4 + u - (u * u) / 0.24);
       return { c: [0, 0, t < 3.8 ? -z : -2.6 * (1 - smooth((t - 3.8) / 1.2))] };
     },
-    // slams down by `depth` in two seconds, waits and rises. The path 10 t^3 - 15 t^4 + 6 t^5 changes the acceleration as gently as
-    // possible: it is zero at both ends and in the middle, where the portal is fastest.
-    slam: (p, depth) => {
-      const t = mod(p, 5) - 0.4;
-      return { c: [0, 0, -depth * (t < 3 ? smooth(t / 2) : 1 - smooth((t - 3) / 1.5))] };
+    // slams down by 6.3: speeds up to 7 within 1.4 seconds, brakes within 0.4, waits and rises. The speed follows smooth curves,
+    // so the acceleration never jumps.
+    slam: p => {
+      const t = mod(p, 5) - 0.3,
+        v = 7,
+        T = 1.4,
+        B = 0.4,
+        way = q => ((q = Math.max(0, Math.min(1, q))), q * q * q * (1 - q / 2)), // integral of 3 q^2 - 2 q^3
+        z = v * T * way(t / T) + v * B * (Math.max(0, Math.min(1, (t - T) / B)) - way((t - T) / B));
+      return { c: [0, 0, t < 3 ? -z : -((v * (T + B)) / 2) * (1 - smooth((t - 3) / 1.5))] };
     },
     // turns on an arm around an axle ARM below, at one radian per second
     arm: Object.assign(p => ({ c: [ARM * Math.sin(p), 0, ARM * (Math.cos(p) - 1)], R: rot([0, 1, 0], p) }), {
@@ -48,6 +53,8 @@ const PATHS = (() => {
 })();
 // How much farther the camera stands on an upright phone, so that everything that moves stays on the screen
 const TALL = {
+  launch: 1.4,
+  slam: 1.4,
   swing: 1.44,
   stop: 1.05,
   plop: 1.2,
@@ -100,7 +107,33 @@ const SCENES = () => {
   let count = 0; // for the names of the ropes
   const scene = (group, id, name, say, set, o = {}) =>
     L.push({ group, id, name, say, set, view: [0.32, 0.44, 1], tall: TALL[id] || 1, ...o });
+  // A block on a pedestal under an orange portal, and a tilted blue portal next to it
+  const pedestal = (W, pace) => {
+    const top = -2.8;
+    W.G = [0, 0, -9.8];
+    W.setMouth(0, [-2.6, 0, 2.1], UP);
+    W.setMouth(1, [0, 0, -2.4], rot([0, 1, 0], PI / 4));
+    W.move(0, { prog: 'slam', pace });
+    W.pedestal([-2.6, 0], top); // every corner of the block lies between four balls
+    W.addEmitter({ sync: true, every: 5, off: 0, start: true, clear: true, list: [{ kind: 'cube', x: [-2.6, 0, top + 0.363], hue: 2 }] });
+  };
   // The scenes in the order of the menu.
+  scene(
+    'Paradoxes',
+    'launch',
+    'Fast portal',
+    'The orange portal slams down over a block on a pedestal. The block flies out of the blue portal.',
+    W => pedestal(W, 1),
+    { look: [0, 0, -0.5] }
+  );
+  scene(
+    'Paradoxes',
+    'slam',
+    'Slow portal',
+    'The orange portal comes down at less than half the speed over the same block. The block only plops out of the blue portal.',
+    W => pedestal(W, 0.4),
+    { look: [0, 0, -0.5] }
+  );
   scene(
     'Paradoxes',
     'swing',
@@ -162,36 +195,6 @@ const SCENES = () => {
       W.addEmitter({ sync: true, every: 5, off: 0.05, start: true, clear: true, list: [cube] });
     },
     { look: [0, 0, -0.3], percent: 1.7 }
-  );
-  scene(
-    'Paradoxes',
-    'slam',
-    'Slamming portal',
-    'The orange portal slams down over a block near the floor. It is already slowing down there, so the block only plops out.',
-    W => {
-      W.setMouth(0, [-2.8, 0, 2.2], UP);
-      W.setMouth(1, [0.2, 0, -2.5], rot([0, 1, 0], PI / 4));
-      W.move(0, { prog: 'slam' });
-      W.bars.push({ a: [-2.8, 0, -4.3], b: [-2.8, 0, -4.06], r: 0.05, hue: 1 });
-      // the block rests on the stand until the portal reaches it
-      W.addEmitter({ sync: true, every: 5, off: 0, start: true, clear: true, list: [{ kind: 'cube', x: [-2.8, 0, -3.74], hue: 2, wait: 1.85 }] });
-    },
-    { look: [0, 0, -0.5] }
-  );
-  scene(
-    'Paradoxes',
-    'launch',
-    'Launched block',
-    'The orange portal slams down over a block on a post. It is fastest there, so the block flies out of the tilted blue portal.',
-    W => {
-      W.setMouth(0, [-2.8, 0, 2.2], UP);
-      W.setMouth(1, [0.2, 0, -2.5], rot([0, 1, 0], PI / 4));
-      W.move(0, { prog: 'slam' });
-      W.bars.push({ a: [-2.8, 0, -4.3], b: [-2.8, 0, -1.33], r: 0.05, hue: 1 });
-      // the block rests on the post until the portal reaches it
-      W.addEmitter({ sync: true, every: 5, off: 0, start: true, clear: true, list: [{ kind: 'cube', x: [-2.8, 0, -1], hue: 2, wait: 1.34 }] });
-    },
-    { look: [0, 0, -0.5] }
   );
   scene(
     'Paradoxes',

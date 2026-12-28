@@ -8,7 +8,10 @@ const Flat = (cv, W, view) => {
     no = v => Math.hypot(...v),
     pen = cv.getContext('2d'),
     STEP = 0.34, // distance between the arrows
-    FINE = 5, // pieces of colour between two arrows
+    FINE = 3, // pieces of colour between two arrows
+    CORE = 0.17, // closer to a rim the colour stays the same, as the pull grows without limit there
+    CLOSE = 0.62, // up to this distance from a rim the pull is computed for every piece of colour
+    FAR = 0.85, // and from here on it is taken from the arrows around
     heat = document.createElement('canvas'),
     glow = heat.getContext('2d');
   let P = [], // the places of the arrows, with the present pull g
@@ -16,30 +19,26 @@ const Flat = (cv, W, view) => {
     turn = 0,
     nx = 0,
     nz = 0;
-  // Colour for a pull of the size m: dark where it is as in a room without portals, orange where it is stronger, blue where weaker
-  const DARK = [17, 26, 33],
-    MORE = [
-      [0, DARK],
-      [1.5, [74, 52, 38]],
-      [4, [168, 88, 34]],
-      [12, [240, 122, 40]],
-      [40, [255, 196, 110]]
-    ],
-    LESS = [
-      [0, DARK],
-      [0.5, [24, 58, 84]],
-      [1, [44, 118, 158]]
-    ],
+  // Colour for a pull of the size m: dark where it is as in a room without portals, orange where it is stronger, blue where weaker.
+  // Every doubling is one more step.
+  const DARK = [13, 20, 25],
+    MORE = [DARK, [62, 40, 30], [118, 62, 30], [176, 92, 36], [226, 138, 62]],
+    LESS = [DARK, [16, 44, 62], [22, 72, 100], [34, 104, 138]],
+    ramp = (L, q) => {
+      const i = Math.min(L.length - 2, Math.floor(q)),
+        f = Math.min(1, q - i);
+      return L[i].map((v, k) => v + (L[i + 1][k] - v) * f);
+    },
+    // steps above or below the pull in a room without portals. Without gravity a pull of 1 is the first step.
+    steps = m => (no(W.G) ? Math.log2(Math.max(0.05, m) / no(W.G)) : Math.log2(1 + m)),
     colour = m => {
-      const G = no(W.G),
-        L = m >= G ? MORE : LESS,
-        q = m >= G ? m - G : 1 - m / G;
-      let i = 1;
-      while (i < L.length - 1 && q > L[i][0]) i++;
-      const [a, A] = L[i - 1],
-        [b, B] = L[i],
-        f = Math.max(0, Math.min(1, (q - a) / (b - a)));
-      return A.map((v, k) => Math.round(v + (B[k] - v) * f));
+      const q = steps(m);
+      return ramp(q < 0 ? LESS : MORE, Math.abs(q)).map(Math.round);
+    },
+    tint = m => {
+      const q = Math.max(-1, Math.min(1, steps(m) / 1.5)),
+        c = q < 0 ? [0.5, 0.82, 1] : [1, 0.7, 0.4];
+      return [0.96, 0.93, 0.87].map((v, k) => v + (c[k] - v) * Math.abs(q));
     };
   const field = () => {
     const [X, , Z] = W.ROOM,
@@ -54,14 +53,14 @@ const Flat = (cv, W, view) => {
       heat.width = nx * FINE;
       heat.height = nz * FINE;
     }
-    // All places are brought up to date at the same time. A slow device does it for every second or third picture.
+    // All places are brought up to date at the same time. A slow device does it only for every second or third picture.
     if (--turn > 0 && P[0].g) return;
     const t0 = performance.now();
-    W.fieldsAt(P.map(p => p.x)).forEach((q, i) => {
+    P.forEach(p => ([p.d, p.y] = rim(p.x)));
+    W.fieldsAt(P.map(p => p.y)).forEach((q, i) => {
       if (q.g.every(Number.isFinite)) P[i].g = q.g;
       else P[i].g ||= W.G;
     });
-    turn = Math.min(3, Math.ceil((performance.now() - t0) / 7));
     // The colour between the places is a mean of those around it, without the ones behind a door.
     const w = nx * FINE,
       h = nz * FINE,
@@ -81,6 +80,7 @@ const Flat = (cv, W, view) => {
           u = dot(q, q) - 1;
         return u < 0.02 && 2 * sn * q[2] + co * u < 0;
       };
+    const late = []; // the pieces close to a rim: number, place, colour from the arrows and its share
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {
         const x = [((i + 0.5) / w) * 2 * X - X, 0.001, Z - ((j + 0.5) / h) * 2 * Z],
@@ -99,10 +99,37 @@ const Flat = (cv, W, view) => {
           sum += f * m[n];
           all += f;
         }
-        if (!all) sum = Math.min(60, no(W.fieldsAt([x])[0].g)) || 0;
-        I.data.set([...colour(all ? sum / all : sum), 255], 4 * (j * w + i));
+        const n = j * w + i,
+          [d, y] = near.length ? rim(x) : [9],
+          mean = all ? sum / all : 0,
+          share = all ? Math.max(0, Math.min(1, (d - CLOSE) / (FAR - CLOSE))) : 0;
+        if (share < 1) late.push([n, y, mean, share]);
+        else I.data.set([...colour(mean), 255], 4 * n);
       }
+    for (let i = 0; i < late.length; i += 4096)
+      W.fieldsAt(late.slice(i, i + 4096).map(p => p[1])).forEach((q, e) => {
+        const [n, , mean, share] = late[i + e],
+          g = Math.min(60, no(q.g)) || 0;
+        I.data.set([...colour(g + (mean - g) * share * share * (3 - 2 * share)), 255], 4 * n);
+      });
     glow.putImageData(I, 0, 0);
+    turn = view.exact ? 1 : Math.min(3, Math.ceil((performance.now() - t0) / 13));
+  };
+  // The distance of the point x from the nearest rim, and x moved away from this rim to the distance CORE if it is closer
+  const rim = x => {
+    let d = 9,
+      y = x;
+    for (const G of W.mouths) {
+      const q = rel(G, x),
+        h = Math.hypot(q[0], q[1]) || 1e-9,
+        o = [q[0] / h, q[1] / h, 0],
+        u = add(q, o, -1),
+        l = no(u) || 1e-9;
+      if (l >= d) continue;
+      d = l;
+      y = l < CORE ? lab(G, add(o, u, CORE / l)) : x;
+    }
+    return [d, y];
   };
   const css = (c, a = 1) => `rgba(${c.map(v => Math.round(255 * Math.min(1, v))).join()},${a})`,
     INK = ['#ff8a1f', '#4b9dff'];
@@ -162,28 +189,33 @@ const Flat = (cv, W, view) => {
       pen.lineCap = 'round';
       for (const p of P) {
         const m = no(p.g),
-          [a, b] = at(p.x);
+          [a, b] = at(p.x),
+          clear = Math.max(0, Math.min(1, (p.d - CORE) / 0.4));
+        if (!clear) continue;
+        pen.globalAlpha = clear;
+        // A dart, sharp at the end that it points to. It is longer where the pull is stronger, and faint where the pull is as in a room without portals.
+        const G = no(W.G),
+          odd = Math.min(1, no(add(p.g, W.G, -1)) / (G ? 0.5 * G : 1.5)),
+          l = STEP * s * Math.min(1.25, 0.3 + 0.5 * Math.log2(1 + m / (G || 3))),
+          u = p.g[0] / (m || 1),
+          v = -p.g[2] / (m || 1),
+          r = 0.035 * s * (0.75 + 0.5 * odd);
         if (m < 0.05) {
-          pen.fillStyle = '#f4eedd50';
+          pen.fillStyle = '#f4eedd40';
           pen.fillRect(a - 1, b - 1, 2, 2);
           continue;
         }
-        const l = 0.86 * STEP * s * (m / (m + 1.6)),
-          u = p.g[0] / m,
-          v = -p.g[2] / m,
-          q = Math.min(5, 0.4 * l);
-        pen.strokeStyle = '#f4eedd78';
-        pen.lineWidth = 1.3;
+        const ex = a - (u * l) / 2, // the blunt end
+          ey = b - (v * l) / 2;
+        pen.fillStyle = css(tint(m), 0.22 + 0.7 * odd);
         pen.beginPath();
-        pen.moveTo(a - (u * l) / 2, b - (v * l) / 2);
-        const ex = a + (u * l) / 2,
-          ey = b + (v * l) / 2;
-        pen.lineTo(ex, ey);
-        pen.moveTo(ex - q * (u - 0.6 * v), ey - q * (v + 0.6 * u));
-        pen.lineTo(ex, ey);
-        pen.lineTo(ex - q * (u + 0.6 * v), ey - q * (v - 0.6 * u));
-        pen.stroke();
+        pen.moveTo(a + (u * l) / 2, b + (v * l) / 2);
+        pen.lineTo(ex - v * r, ey + u * r);
+        pen.arc(ex, ey, r, Math.atan2(u, -v), Math.atan2(-u, v));
+        pen.closePath();
+        pen.fill();
       }
+      pen.globalAlpha = 1;
     } else {
       pen.fillStyle = '#17333a';
       pen.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -225,7 +257,35 @@ const Flat = (cv, W, view) => {
         pen.fill();
       };
     pen.lineCap = 'round';
-    for (const B of W.bars) rod(B.a, B.b, B.r, view.HUE[B.hue]);
+    for (const B of W.bars) {
+      if (!B.column) {
+        rod(B.a, B.b, B.r, view.HUE[B.hue]);
+        continue;
+      }
+      // a column is filled with lines along it, each cut at the doors
+      const n = Math.ceil(B.r * s);
+      pen.lineCap = 'butt';
+      for (let i = -n; i <= n; i++) {
+        const d = [(B.r * i) / n, 0, 0],
+          edge = Math.abs(i) >= n - 1;
+        pen.strokeStyle = edge ? '#93a3a8' : '#3c4a50';
+        pen.lineWidth = edge ? 1.5 : 2;
+        for (const [a, b] of pieces(add(B.a, d), add(B.b, d))) {
+          pen.beginPath();
+          pen.moveTo(...at(a));
+          pen.lineTo(...at(b));
+          pen.stroke();
+        }
+      }
+      pen.strokeStyle = '#93a3a8';
+      pen.lineWidth = 2;
+      const tops = [-1, 1].map(e => pieces(add(B.a, [e * B.r, 0, 0]), add(B.b, [e * B.r, 0, 0])).pop()[1]);
+      pen.beginPath();
+      pen.moveTo(...at(tops[0]));
+      pen.lineTo(...at(tops[1]));
+      pen.stroke();
+      pen.lineCap = 'round';
+    }
     for (const H of W.wheels) for (const e of W.paddles(H)) rod(H.c, add(H.c, e, H.R), H.r, view.HUE[1]);
     for (const E of W.emitters) if (E.nozzle) rod(E.at, add(E.at, E.dir, 0.16), 0.12, [0.5, 0.55, 0.57]);
     for (const l of W.links) if (l.show) rod(l.a.x, W.seen(l.w, l.b.x), l.r * l.a.size, view.HUE[l.hue]);
@@ -260,7 +320,7 @@ const Flat = (cv, W, view) => {
       pen.lineCap = 'round';
     }
     for (const l of W.links) if (l.show && l.a.kind == 'cube') rod(l.a.x, W.seen(l.w, l.b.x), l.r * l.a.size, view.HUE[l.hue]);
-    for (const b of W.balls) ball(b.x, b.r * b.size, view.HUE[b.hue]);
+    for (const b of W.balls) if (!b.foot) ball(b.x, b.r * b.size, view.HUE[b.hue]);
     // the arm of a swinging portal
     for (const G of W.mouths) {
       const L = W.PATHS[G.motion.prog]?.arm;

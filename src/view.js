@@ -955,10 +955,10 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       const w = W.into(a);
       solid(W.along(w, a), r, W.along(w, b), ...o);
     };
-    for (const b of W.balls) solid(b.x, b.r * b.size, b.x, 0, HUE[b.hue], S(b));
+    for (const b of W.balls) if (!b.foot) solid(b.x, b.r * b.size, b.x, 0, HUE[b.hue], S(b));
     for (const l of W.links)
       if (l.show) solid(l.a.x, l.r * Math.min(l.a.size, l.b.size), W.seen(l.w, l.b.x), 1, HUE[l.hue], S(l.a));
-    for (const B of W.bars) fixed(B.a, B.r, B.b, 1, HUE[B.hue]);
+    for (const B of W.bars) fixed(B.a, B.r, B.b, B.column ? 2 : 1, B.colour || HUE[B.hue]);
     for (const H of W.wheels) {
       const m = S(H);
       fixed(add(H.c, H.u, -0.12), 0.09, add(H.c, H.u, 0.12), 1, HUE[1], m);
@@ -1207,7 +1207,7 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       };
       const lim = leg ? slack * 0.6 : slack,
         hole = via < 0 ? null : rel(g[via], add(o, d, t));
-      for (const b of W.balls) if (!b.gone && b !== cam.ride && b !== skip) near(place(b), b.r, lim, { what: 'ball', b });
+      for (const b of W.balls) if (!b.gone && !b.foot && b !== cam.ride && b !== skip) near(place(b), b.r, lim, { what: 'ball', b });
       for (const l of W.links)
         if (l.show && !l.a.gone && l.a !== skip && !tidy([...back(W.out(l.a.x)), ...l.w, ...W.out(l.b.x)]).length)
           seg(place(l.a), place(l.b), l.r, lim * 0.7, { what: 'ball', b: l.a });

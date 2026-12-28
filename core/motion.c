@@ -17,8 +17,9 @@ static const D BIG = 1e30;
 // room coordinates, which belong to the flattest doors. The two differ only for places between both surfaces.
 // A bead is a ball or one point of a body. ang: angles around both rims, followed along the path of the bead; pin: 1 held at the place
 // `at` in the room, 2 vanishing; wire: axis of the room along which it slides, or -1; part: number of its body.
+// stands: held by something solid that begins at `foot` in the room, so that a door passing over it takes the bead through.
 // home: the n doors that lead from its place to its room coordinates.
-typedef struct { D x[3], v[3], f[3], ang[2], at[3], m, r; int pin, in, wire, part, n, home[4]; } Bead;
+typedef struct { D x[3], v[3], f[3], ang[2], at[3], foot[3], m, r; int stands, pin, in, wire, part, n, home[4]; } Bead;
 // A link leads from bead a to bead b through the doors w[0], w[1], ...
 typedef struct { int a, b, slack, show, nw, w[6]; D len, r; } Link;
 typedef struct { Pose g[2]; D V[2][3], O[2][3]; } Mouths; // places, velocities and angular velocities
@@ -257,13 +258,22 @@ static void note(int b, int k) { // bead b has passed into mouth k
     if (l->a == b || l->b == b) tidy(l);
   }
 }
-// Puts a held bead at its place in the room. A door passing over it changes only its coordinates.
+// Puts a held bead at its place in the room. A door passing over it changes only its coordinates, unless it stands on something solid
+// that already sticks through the door.
 static void hold(int i) {
   Bead *b = B + i;
   const Bead old = *b;
   int w[4], same = 1;
   D x[3];
-  for (int c = 0; c < 3; c++) b->x[c] = x[c] = b->at[c], b->v[c] = 0;
+  for (int c = 0; c < 3; c++) b->x[c] = b->at[c], b->v[c] = 0;
+  if (b->stands) {
+    D p[2][3];
+    int through[12];
+    for (int c = 0; c < 3; c++) p[0][c] = b->foot[c], p[1][c] = b->at[c];
+    const int m = way(FLAT, p, 2, through);
+    for (int j = 0; j < m; j++) pass(through[j], b->x, b->v);
+  }
+  for (int c = 0; c < 3; c++) x[c] = b->x[c];
   for (int k = 0; k < 2; k++) b->ang[k] = follow(now.g + k, x, flat);
   const int n = sweep(x, b->ang, W.cut, w);
   for (int j = 0; j < n; j++) pass(w[j], b->x, b->v), same &= old.n == n && w[j] == (old.home[n - 1 - j] ^ 1);
@@ -272,11 +282,11 @@ static void hold(int i) {
   for (int j = 0; j < old.n; j++) note(i, old.home[j]);
   for (int j = 0; j < n; j++) note(i, w[j]);
 }
-static void doors(void) {
+static void doors(int stands) { // stands: whether the beads on something solid are put in their places too
   for (int i = 0; i < nb; i++) {
     Bead *b = B + i;
     if (b->pin == 1) {
-      hold(i);
+      if (stands || !b->stands) hold(i);
       continue;
     }
     for (int k = 0; k < 2; k++) b->ang[k] = follow(now.g + k, b->x, b->ang[k]);
@@ -289,11 +299,16 @@ static void doors(void) {
 }
 
 // ---- the field at any point, for arrows and smoke --------------------------------------------------------------------------
-// Accelerations of the mouths, smoothed over a tenth of a second, so that a jolt does not make every arrow jump. T: length of the last step;
-// rest: whether the mouths were at rest in it
+// Accelerations of the mouths in the last step. Only a jolt, such as a sudden stop, is spread over a tenth of a second, so that the arrows
+// do not jump. T: length of the last step; rest: whether the mouths were at rest in it
 static struct { D V[2][3], O[2][3], T; int rest; } acc;
 static void remember(D T, int rest) {
-  const D f = T > 0 ? 1 - exp(-T / 0.1) : 1, r = T > 0 ? 1 / T : 0;
+  const D r = T > 0 ? 1 / T : 0;
+  D most = 0;
+  for (int k = 0; k < 2; k++) for (int i = 0; i < 3; i++) most = fmax(most, r * fmax(fabs(now.V[k][i] - start.V[k][i]), fabs(now.O[k][i] - start.O[k][i])));
+  static D jolt; // seconds since the last one
+  jolt = most > 60 ? 0 : jolt + T;
+  const D f = T > 0 && jolt < 0.3 ? 1 - exp(-T / 0.1) : 1;
   for (int k = 0; k < 2; k++) for (int i = 0; i < 3; i++) {
     acc.V[k][i] += f * (r * (now.V[k][i] - start.V[k][i]) - acc.V[k][i]);
     acc.O[k][i] += f * (r * (now.O[k][i] - start.O[k][i]) - acc.O[k][i]);
@@ -354,7 +369,8 @@ EXPORT(field_at) void field_at(int m, D cut) {
 }
 
 // ---- connection with JavaScript --------------------------------------------------------------------------------------------
-// beads, 16 numbers each: x3, v3, mass, radius, pin, in the room, axis of its wire or -1, part, -, force3
+// beads, 16 numbers each: x3, v3, mass, radius, pin, in the room, axis of its wire or -1, part, stands, force3
+// A bead that stands on something solid has its place in the room as x3 and the foot of the solid thing as force3.
 // links, 12 numbers each: bead a, bead b, length, radius, slack, visible, number of doors between them, doors5
 // params: 0 T, 1 number of beads, 2 number of links, 3 tables of the door, 4 door angle, 5 uniform gravity everywhere (as in the games), 6-8 gravity,
 // 9-11 room, 12 rim, 13 wall, 14 friction, 15 bounce, 16 and 52 the two mouths: c3 Q9 V3 O3 at the start and the same at the end of the step.
@@ -380,7 +396,9 @@ static void read_state(void) {
     const D *p = BEADS + 16 * i;
     Bead *b = B + i;
     b->m = p[6], b->r = p[7], b->pin = (int)p[8], b->in = p[9] != 0, b->wire = (int)p[10], b->part = (int)p[11];
-    for (int k = 0; k < 3; k++) b->x[k] = b->at[k] = p[k], b->v[k] = p[3 + k], b->f[k] = p[13 + k];
+    b->stands = p[12] != 0;
+    for (int k = 0; k < 3; k++) b->x[k] = b->at[k] = p[k], b->v[k] = p[3 + k], b->f[k] = b->foot[k] = p[13 + k];
+    if (b->stands) { b->n = 0; continue; }
     for (int k = 0; k < 2; k++) b->ang[k] = follow(start.g + k, b->x, W.cut);
     now = start;
     find_home(b);
@@ -392,7 +410,7 @@ static void read_state(void) {
     l->a = (int)p[0], l->b = (int)p[1], l->len = p[2], l->r = p[3], l->slack = p[4] != 0, l->show = p[5] != 0, l->nw = (int)p[6];
     for (int j = 0; j < l->nw && j < 5; j++) l->w[j] = (int)p[7 + j];
   }
-  for (int i = 0; i < nb; i++) if (B[i].pin == 1) hold(i);
+  for (int i = 0; i < nb; i++) if (B[i].pin == 1 && !(B[i].stands && PARAMS[0] > 0)) hold(i);
 }
 static void write_state(void) {
   for (int i = 0; i < nb; i++) {
@@ -418,7 +436,7 @@ EXPORT(step) void step(void) {
     else fly_games(T);
     now = end;
     for (int i = 0; i < nb; i++) on_wire(B + i);
-    doors(), collide(T), doors();
+    doors(1), collide(T), doors(0);
   } else now = end;
   remember(T, rest);
   write_state();

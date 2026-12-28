@@ -389,7 +389,7 @@
     if (b && b.trail) for (const q of W.body(b)) q.size = time.paused ? 1 : Math.max(q.size, 0.3);
     return b;
   };
-  const full = () => W.balls.length > 260 && (toast('The room is full. Delete something first.'), true);
+  const full = () => W.balls.filter(b => !b.foot).length > 260 && (toast('The room is full. Delete something first.'), true);
   // Puts a toy at the point x of a surface with the normal n, and selects it if it stays there.
   const put = (kind, x, n = [0, 0, 1]) => {
     if (full()) return;
@@ -1030,7 +1030,7 @@
   const clear = () => {
     mark('', 'clearing the room');
     const ids = new Set(W.balls.map(b => b.id));
-    for (const b of W.balls) b.gone = true;
+    for (const b of W.balls) b.gone = !b.foot;
     W.wheels = [];
     W.emitters = [];
     W.unstring();
@@ -2802,6 +2802,7 @@
       else if (name == 'sheet') openSheet(true, id);
       else if (s && !first) go(s);
     };
+    dims(true);
     follow(true);
     addEventListener('hashchange', () => follow());
     dress();

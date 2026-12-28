@@ -159,7 +159,27 @@ bool body(int i, vec3 o, vec3 d, inout float t, inout vec3 n) {
   vec4 a = T(i, 0), e = T(i, 1);
   float h1 = 0., f;
   vec3 C = a.xyz;
-  if (e.w > .5) {
+  if (e.w > 1.5) { // a column with flat ends
+    vec3 u = e.xyz - a.xyz, q = o - a.xyz;
+    float l = length(u);
+    u /= l;
+    float du = dot(d, u), qu = dot(q, u);
+    vec3 D = d - du * u, P = q - qu * u, N;
+    float A = dot(D, D), B = dot(P, D), H = B * B - A * (dot(P, P) - a.w * a.w);
+    if (H < 0.)
+      return false;
+    f = A > 1e-9 ? (-B - sqrt(H)) / A : -1e5;
+    float g = abs(du) > 1e-6 ? ((du > 0. ? 0. : l) - qu) / du : -1e5; // where the ray meets the plane of the nearer end
+    N = g > f ? (du > 0. ? -u : u) : (P + f * D) / a.w;
+    f = max(f, g);
+    vec3 R = P + f * D;
+    float z = qu + f * du;
+    if (dot(R, R) > a.w * a.w * 1.0001 || z < -1e-3 || z > l + 1e-3 || f < -4e-4 || f > t || !present(i, o + f * d, a.xyz + z * u))
+      return false;
+    t = max(f, 0.);
+    n = N;
+    return true;
+  } else if (e.w > .5) {
     f = rod(o, d, a.xyz, e.xyz, a.w, h1);
     C = mix(a.xyz, e.xyz, h1);
   } else {

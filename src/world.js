@@ -365,6 +365,19 @@ const World = (fields, core) => {
       G: [0, 0, -3]
     });
   };
+  // Adds a round column around the place c on the floor. Fixed balls that are not drawn make it solid, and they go through a
+  // portal with it.
+  W.pedestal = (c, top) => {
+    const N = [-0.31, -0.155, 0.155, 0.31],
+      floor = -ROOM[2];
+    W.bars.push({ a: [...c, floor], b: [...c, top + 0.055], r: 0.42, column: true, colour: [0.2, 0.25, 0.27] });
+    for (const x of N)
+      for (const y of N)
+        for (let z = top; z > floor + 0.1; z -= 0.28) {
+          const at = [c[0] + x, c[1] + y, z];
+          if (z == top || Math.max(Math.abs(x), Math.abs(y)) > 0.3) W.ball(at, z3(), 1, { r: 0.09, pin: true, foot: [at[0], at[1], floor], top: at });
+        }
+  };
   W.setMouth = (k, c, Q) => {
     W.mouths[k] = place(c.slice(), (Q || I).slice());
     return W.mouths[k];
@@ -813,7 +826,8 @@ const World = (fields, core) => {
       if (b.part && !kinds.has(b.part)) kinds.set(b.part, kinds.size + 1);
       const m = b.w * (b.gone ? 1e-5 : 1),
         o = 16 * i;
-      BE.set(b.x, o);
+      const stands = b.pin && b.foot;
+      BE.set(stands ? b.top : b.x, o);
       BE.set(b.v, o + 3);
       BE[o + 6] = m;
       BE[o + 7] = b.r;
@@ -821,6 +835,7 @@ const World = (fields, core) => {
       BE[o + 9] = +b.in;
       BE[o + 10] = b.wire && W.wires ? W.wires.d : -1;
       BE[o + 11] = b.part ? kinds.get(b.part) : 0;
+      BE[o + 12] = +!!stands;
       let f = b.pull || z3();
       if (W.air) {
         // the air is at rest in the room
@@ -828,7 +843,7 @@ const World = (fields, core) => {
         for (const k of back(W.out(b.x))) u = W.passDir(k, u);
         f = add(f, u);
       }
-      BE.set(sc(f, m), o + 13);
+      BE.set(stands ? b.foot : sc(f, m), o + 13);
       b.pull = null;
     });
     L.forEach((l, i) => {
@@ -911,7 +926,7 @@ const World = (fields, core) => {
     }
     for (const [i, b] of W.balls.entries()) {
       b.size += ((b.gone ? 0 : 1) - b.size) * (1 - Math.exp(-T * 14));
-      if (!b.part || b.lead) leave(b, i, moving, A, B, T);
+      if (!b.foot && (!b.part || b.lead)) leave(b, i, moving, A, B, T);
     }
     turnNo++;
     for (const b of W.balls)
@@ -1295,10 +1310,11 @@ const World = (fields, core) => {
     };
     const thrown = W.balls.filter(b => b.thrown && !b.gone);
     drop(thrown, new Set(thrown.map(b => b.part || b)).size - THROWN);
-    if (W.balls.length > FULL)
+    const poured = W.balls.filter(b => !b.foot).length;
+    if (poured > FULL)
       drop(
         W.balls.filter(b => (b.thrown || b.from) && !b.gone),
-        Math.ceil((W.balls.length - FULL) / 8)
+        Math.ceil((poured - FULL) / 8)
       );
   };
   // Beads on wires stay on the nearest wire. This is done right after the step, so that a bead coming out of a door is on its wire at
