@@ -42,7 +42,7 @@ const PATHS = (() => {
 })();
 // How much farther the camera stands on an upright phone, so that everything that moves stays on the screen
 const TALL = {
-  swing: 1.32,
+  swing: 1.44,
   stop: 1.05,
   plop: 1.2,
   shape: 1.05,
@@ -99,14 +99,14 @@ const SCENES = () => {
     'Paradoxes',
     'swing',
     'Swinging portal',
-    'The orange portal swings into a floating cube. Which way does the cube go? Almost straight out of the blue portal, spinning against the arm.',
+    'The orange portal swings on an arm over a floating cube. The cube leaves the blue portal almost straight and spins the same way as the arm, but slower.',
     W => {
       const from = -2,
-        axle = [-1.35, 0, -0.9],
+        axle = [-1.65, 0, -0.9],
         w = 1.8;
       W.G = [0, 0, 0];
       W.setMouth(0, add(axle, [0, 0, ARM]), faceX);
-      W.setMouth(1, [1.65, 0, -3.2], DOWN);
+      W.setMouth(1, [1.95, 0, -3.2], DOWN);
       W.move(0, { prog: 'arm', pace: w });
       W.mouths[0].at.prog = from;
       // each turn the cube is at another place on the arm
@@ -138,7 +138,7 @@ const SCENES = () => {
     'Paradoxes',
     'stop',
     'Stopped halfway',
-    'The orange portal stops with the middle cube exactly halfway: it gets 50% of the speed. Raise the blue portal, and all cubes get less.',
+    'The orange portal stops halfway over the middle cube, which comes out at 50% of the portal’s speed. If you raise the blue portal, all cubes come out slower.',
     W => halfway(W),
     { look: [0, 0, -0.5], percent: 1.7 }
   );
@@ -146,7 +146,7 @@ const SCENES = () => {
     'Paradoxes',
     'plop',
     'Falling portal',
-    'The orange portal comes down over a floating cube. The cube shoots out of the blue one at the same speed.',
+    'The orange portal moves down over a floating cube. The cube leaves the blue portal at the speed of the orange one.',
     W => {
       W.G = [0, 0, 0];
       W.setMouth(0, [-1.12, 0, 1.6], rot([0, 0, 1], 0.4));
@@ -161,7 +161,7 @@ const SCENES = () => {
     'Paradoxes',
     'side',
     'Sliding portal',
-    'The orange portal slides to the left under a falling cube. The cube flies out of the blue one to the right.',
+    'The orange portal slides to the left under a falling cube. The cube flies out of the blue portal towards the right.',
     W => {
       W.setMouth(0, [-0.6, 0, -2.6], UP);
       W.setMouth(1, [1.45, 0, -2.6], DOWN);
@@ -175,7 +175,7 @@ const SCENES = () => {
     'Paradoxes',
     'shape',
     'Flat or half-sphere?',
-    'The opening of the portals is a flat disc, then a half-sphere, in turns. The cubes come out the same.',
+    'The opening of the portals switches between a flat disc and a half-sphere. The cubes come out at the same speeds with both.',
     W => halfway(W, [1.5, 0]),
     { look: [0, 0, -0.5], percent: 1.7 }
   );
@@ -183,7 +183,7 @@ const SCENES = () => {
     'Paradoxes',
     'twist',
     'Spinning portal',
-    'The blue portal spins and flings the balls sideways. The white marks are the same point on both rings.',
+    'The blue portal spins and throws the balls out sideways. The white marks show the same point on both rings.',
     W => {
       W.move(1, { wheel: 3.2 });
       const n = 4;
@@ -196,7 +196,7 @@ const SCENES = () => {
     'Gravity',
     'fall',
     'Endless fall',
-    'The ball falls through again and again and never gets faster. Between the portals gravity is weak, and close to them it points back.',
+    'The ball falls through the portals again and again without getting faster. Gravity is weak between them, and just below the upper portal it even points up.',
     W => {
       W.ball([0, 0, 0.9], [0, 0, -1.5], 0, { tail: 2.4 });
       W.ball([-2.1, 0.9, FLOOR(0.13)], Z, 1);
@@ -209,7 +209,7 @@ const SCENES = () => {
     'Gravity',
     'leak',
     'Gravity through a portal',
-    'The arrows show which way things fall. Gravity comes out of the blue portal and pulls sideways there.',
+    'The arrows show which way things fall. Gravity passes through the portals, so it also pulls sideways near the blue one.',
     W => {
       W.setMouth(0, [0.59633, 0, -2.3], rot([0, 1, 0], 0.08885));
       W.setMouth(1, [-1.7, 0, 0.04987], faceMX);
@@ -221,7 +221,7 @@ const SCENES = () => {
     'Gravity',
     'wells',
     'Down one, up the other',
-    'The ball falls into the orange portal, rises out of the blue one to its old height, and comes back.',
+    'The ball falls into the orange portal, rises out of the blue one to the height where it started, and falls back.',
     W => {
       const x = 1.3;
       W.bounce = 1;
@@ -238,7 +238,7 @@ const SCENES = () => {
     'Gravity',
     'wheel',
     'Can it run forever?',
-    'Falling beads turn the wheel. Every knock costs energy, the portals give none back, and the wheel stops.',
+    'Falling beads turn the wheel. Every hit costs energy and the portals do not replace it, so the wheel stops.',
     W => {
       W.setMouth(1, [0, 0, 1.4], UP); // not turned against the other one, so that the wire goes on straight
       W.addWheel([-0.62, 0, 0], [0, 1, 0], 6, 0.76);
@@ -263,7 +263,7 @@ const SCENES = () => {
     'Portals in portals',
     'rope',
     'Endless rope',
-    'A closed rope runs through both portals. It is heavy, but it neither speeds up nor stops.',
+    'A closed rope runs through both portals. Gravity pulls on it, but it keeps moving at the same speed.',
     W => {
       const n = 12,
         d = 2.8 / n,
@@ -283,7 +283,7 @@ const SCENES = () => {
     'Moving space',
     'tumble',
     'Tumbling portal',
-    'The blue portal tumbles like a coin. It stirs the balls around it without touching them.',
+    'The blue portal tumbles like a coin. The balls around it start to move although nothing touches them.',
     W => {
       W.G = [0, 0, 0];
       W.setMouth(0, [0, 0, -2.3], rot([1, 0, 0], 0.35));
@@ -296,7 +296,7 @@ const SCENES = () => {
     'Moving space',
     'station',
     'Space station',
-    'Both portals circle the room, and you ride along. The arrows show how the balls are pushed outwards.',
+    'Both portals circle the room, and the camera turns with them. The arrows show how the balls are pushed outwards.',
     W => {
       W.G = [0, 0, 0];
       W.setMouth(0, [-1.15, 0, -0.9], rot([0, 1, 0], 0.7));
@@ -316,7 +316,7 @@ const SCENES = () => {
     'Portals in portals',
     'self',
     'Portal through itself',
-    'The blue portal dips into the orange one, and comes out of itself.',
+    'The blue portal moves into the orange one and comes out of its own opening.',
     W => {
       W.G = [0, 0, 0];
       W.setMouth(0, [0, 0, -1.3], rot([1, 0, 0], 0.25));
@@ -329,7 +329,7 @@ const SCENES = () => {
     'Portals in portals',
     'well',
     'Endless well',
-    'You look down between the portals. Every ring you see is the same ring.',
+    'The portals face each other. Looking down between them, you see their rings again and again.',
     W => {
       W.setMouth(0, [0, 0, -1], UP);
       W.setMouth(1, [0, 0, 1.3], rot([0, 0, 1], 0.35));
@@ -342,7 +342,7 @@ const SCENES = () => {
     'Play',
     'empty',
     'Empty room',
-    'Only two portals. Pick a toy, or hold the floor or a wall to put something there.',
+    'There are only two portals here. Choose a toy to throw, or press and hold the floor or a wall to put something there.',
     W => {
       W.setMouth(0, [-1.15, 0, -2.4], UP);
       W.setMouth(1, [1.15, 0, 1.4], rot([0, 1, 0], -0.9));
@@ -352,7 +352,7 @@ const SCENES = () => {
     'Play',
     'pendulum',
     'Long pendulum',
-    'It hangs from the ceiling, goes through the orange portal and swings below the blue one.',
+    'The pendulum hangs from the ceiling, goes through the orange portal and swings below the blue one.',
     W => {
       const o = [1.08, 0, 2.1],
         b = [-1.08, 0, 1.5];
@@ -387,7 +387,7 @@ const SCENES = () => {
     'Play',
     'sprinkler',
     'Sprinkler',
-    'Balls pour into the orange portal. The blue one turns and sprays them around the room.',
+    'Balls pour into the orange portal. The blue portal turns and sprays them around the room.',
     W => {
       W.wall = 0.5;
       W.setMouth(0, [-1.6, 0, -2.6], UP);
@@ -406,7 +406,7 @@ const SCENES = () => {
     'Play',
     'dominoes',
     'Dominoes',
-    'The row falls into the blue portal and goes on from the orange one.',
+    'The falling row of dominoes goes into the blue portal and continues from the orange one.',
     W => {
       W.setMouth(0, [-2.2, 1, -3.2], mul(rot([0, 0, 1], -0.5), faceX));
       W.setMouth(1, [2.4, -1.2, -3.2], mul(rot([0, 0, 1], -0.5), faceX));
@@ -430,7 +430,7 @@ const SCENES = () => {
     'Play',
     'cradle',
     "Newton's cradle",
-    'Each knock goes through the portal and comes back at the other end.',
+    'Every knock goes through the portals and comes back at the other end of the row.',
     W => {
       W.G = [0, 0, 0];
       W.bounce = 1;

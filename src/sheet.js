@@ -103,12 +103,12 @@ const Sheet = (root, D, icon) => {
       },
       say: t =>
         t < 1
-          ? 'A flat slice of the room, cut through both portals.'
+          ? 'This is a flat slice of the room that cuts through both portals.'
           : t < 4.2
             ? 'Both portals are the same place, so we bend the slice until they touch. The space between them becomes a tube.'
             : t < 11.5
-              ? 'The green cube walks straight from orange to blue and back. The purple one walks round the tube and comes back to its start without turning around.'
-              : 'And open again.'
+              ? 'The green cube goes straight through the portals, from orange to blue, and comes back. The purple cube keeps going around the tube in the same direction and returns to its start.'
+              : 'Now the slice opens again.'
     },
     {
       id: 'slide',
@@ -125,7 +125,7 @@ const Sheet = (root, D, icon) => {
         return { ...s, things: [along(s, D.slide, t)] };
       },
       say: () =>
-        'The orange portal slides back and forth, the blue one rests. The arrows show how space moves: red is fast, a dot is still. The cube comes in from the right and is caught three times before it gets away.'
+        'The orange portal slides back and forth. The arrows show how space moves. Red means fast, and a dot means no motion. The cube comes from the right, goes through the portals three times and leaves on the left.'
     },
     {
       id: 'spin',
@@ -142,10 +142,10 @@ const Sheet = (root, D, icon) => {
       },
       say: t =>
         t < 1.5
-          ? 'Both portals rest, as in Gluing.'
+          ? 'Both portals are at rest, as in “Gluing”.'
           : t < 5.5
-            ? 'Now the orange portal starts to spin like a coin, and the sheet is pulled along.'
-            : 'After one turn the sheet has become its mirror image and shows its other side. After two turns it is back. It has to stretch near the portals and pass through itself. The arrows show how space moves.'
+            ? 'Now the orange portal starts to spin like a coin and pulls the sheet along. The arrows show how space moves.'
+            : 'After one turn the sheet has become its mirror image and shows its other side. After two turns it looks the same as before. On the way it stretches near the portals and passes through itself.'
     },
     {
       id: 'fall',
@@ -155,7 +155,7 @@ const Sheet = (root, D, icon) => {
       eye: [2.35, -0.5],
       up: true,
       arrows: 'pull',
-      pick: ['Gravity goes through', 'As in the games'],
+      pick: ['Gravity goes through', 'As in Portal games'],
       state: (t, other) => {
         falls ||= [fall(false), fall(true)];
         const P = falls[+other].path,
@@ -173,10 +173,10 @@ const Sheet = (root, D, icon) => {
       say: (t, other, s) => {
         const v = [V0, ...falls[+other].laps.slice(0, s.lap)].slice(-4).map(v => v.toFixed(1));
         return other
-          ? 'The ball falls round the tube. At the line the height jumps back to the top, so every lap makes it faster. Speed after each lap: ' +
+          ? 'Gravity is the same everywhere here. At the portals the height of the ball jumps back to the top, so the ball gets faster on every lap. Speed from lap to lap: ' +
               v.join(', ') +
               '.'
-          : 'The colours show the height, the arrows the pull. After one lap round the tube you are where you started, so the height has to match at the line, and gravity bends. Speed after each lap: ' +
+          : 'The arrows show the pull, and the colours show the potential energy. This energy is the same at both portals, so the ball gets no faster. Speed from lap to lap: ' +
               v.join(', ') +
               '.';
       }
@@ -200,10 +200,10 @@ const Sheet = (root, D, icon) => {
       },
       say: (t, other, s) =>
         other
-          ? 'The square root of a place has half its angle. In this picture one lap is an ordinary 360° and the edge is an ordinary point, with orange on one side of the line and blue on the other. Walked: ' +
+          ? 'We write each place as a complex number, with 0 at the edge. The flat picture shows the square roots of these numbers. A square root halves all angles, so a lap takes only 360° here. The coloured line is the opening, and each side of it belongs to one of the portals. Walked so far: ' +
             Math.round(360 * s.lap) +
             '°.'
-          : 'One lap around the edge of a portal takes 720°: 360° around the orange one and 360° around the blue one. This is why the sheet is crumpled there. Walked: ' +
+          : 'A full lap around the edge of a portal takes 720°: 360° around the orange portal and 360° around the blue one. This is why the sheet is crumpled there. Walked so far: ' +
             Math.round(720 * s.lap) +
             '°.'
     }
@@ -754,7 +754,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
     }
     cv.style.opacity = cur.fade && other ? soft(Math.min(time, cur.T - time) / 0.35) : 1;
     const L = $('.under');
-    L.textContent = s.root ? 'Its square root, close to the edge' : 'The same slice, lying flat';
+    L.textContent = s.root ? 'The square root of the slice, close to the edge' : 'The same slice, lying flat';
     L.style.left = wide ? '55%' : 0;
     L.style.top = wide ? '6px' : 100 * part + '%';
     const text = cur.say(time, other, s);
@@ -829,7 +829,7 @@ precision highp float;in float a;out vec4 o;void main(){o=vec4(mix(vec3(.13,.2,.
       this.on = on;
       root.hidden = !on;
       if (!on) return;
-      if (!gl && !start()) return ($('.tell').textContent = 'This browser cannot draw the sheet (WebGL 2 is missing).');
+      if (!gl && !start()) return ($('.tell').textContent = 'This browser cannot draw the sheet, because it does not support WebGL 2.');
       go(cur);
     },
     play: () => $('.play').click(),

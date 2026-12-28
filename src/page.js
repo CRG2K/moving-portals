@@ -218,7 +218,7 @@
     $('scenes').lastChild.textContent = s.name;
     $('say').textContent = said(s);
   };
-  const said = s => (s.say || '').replace('hold the floor', touchy ? 'hold the floor' : 'right-click the floor');
+  const said = s => (s.say || '').replace('press and hold the floor', touchy ? 'press and hold the floor' : 'right-click the floor');
   const load = s => {
     pts.clear();
     W.speed = 1;
@@ -1406,7 +1406,7 @@
     // once: there is nothing on the screen that shows these keys
     if (wide.matches && !touchy && !read('flown', 0)) {
       write('flown', 1);
-      toast('W A S D moves you, dragging turns your head.', 4000);
+      toast('Press W, A, S and D to move, and drag to look around.', 4000);
     }
   };
   const stick = { x: 0, y: 0, z: 0 };
@@ -1665,7 +1665,7 @@
     for (const k in THINGS) {
       const b = el(
           'button',
-          { type: 'button', title: 'Take it in hand, or drag it into the room' },
+          { type: 'button', title: 'Click to choose this toy, or drag it into the room' },
           icon(k),
           THINGS[k].name
         ),
@@ -1756,7 +1756,7 @@
         quiet: 1
       }),
       row({
-        name: 'How many at once',
+        name: 'Toys per throw',
         min: 1,
         max: 30,
         step: 1,
@@ -1796,7 +1796,7 @@
         }
       )
     );
-    if (touchy) add(toggle({ name: 'Tilt the phone to tip gravity', get: () => tune.tilt, set: setTilt }));
+    if (touchy) add(toggle({ name: 'Gravity follows the tilt of the phone', get: () => tune.tilt, set: setTilt }));
     add(
       row({
         name: 'Bounce',
@@ -1809,7 +1809,7 @@
           W.wall = v;
           W.bounce = Math.min(1, v * 1.27);
         },
-        note: 'Above 1, every bounce adds speed.'
+        note: 'Above 1, things leave a wall faster than they hit it.'
       }),
       row({ name: 'Air resistance', min: 0, max: 4, step: 0.02, def: 0, get: () => W.air, set: v => (W.air = v) }),
       row({
@@ -1851,13 +1851,13 @@
           { colour: ['var(--orange)', 'var(--blue)'][k] }
         ])
       ),
-      el('p', { className: 'note' }, 'How each portal moves and spins, and where it is.'),
+      el('p', { className: 'note' }, 'Choose a portal to change its motion, its spin and its place.'),
       head('Both portals'),
       toggle({
         name: 'Gravity goes through',
         get: () => W.calm,
         set: v => (W.calm = v),
-        note: 'Off: as in the games. A ball falling through again and again gets faster and faster.'
+        note: 'If this is off, gravity is the same everywhere, as in the Portal games.'
       }),
       row({
         name: 'Bulge',
@@ -1870,7 +1870,7 @@
           W.bend = 1.5 * v;
           for (const e of W.emitters) e.shape = null;
         },
-        note: 'At 0 the opening is flat, at 1 it is a half-sphere. Things move the same way.'
+        note: 'At 0 the opening is flat, and at 1 it is a half-sphere. Things move the same way with both.'
       })
     );
   const viewPanel = body =>
@@ -1880,7 +1880,7 @@
         get: () => view.arrows,
         set: setArrows,
         quiet: 1,
-        note: 'Which way things fall. Red is strong, a dot is no pull.'
+        note: 'The arrows show which way things fall. Red means a strong pull, and a dot means none.'
       }),
       buttons([
         ['Fly around', flyIn, 'eye'],
@@ -1953,7 +1953,7 @@
         ),
         row({ name: 'Speed', min: 0, max: 25, step: 0.5, def: 6, get: () => E.speed, set: v => (E.speed = v) }),
         row({
-          name: 'How many a second',
+          name: 'Toys per second',
           min: 0.3,
           max: 20,
           log: 1,
@@ -2028,7 +2028,7 @@
         [
           'Turn over',
           () => (
-            mark('', 'turning over'),
+            mark('', 'turning over the ' + NAME[k]),
             turnPortal(k, turn(unit([g().goal.Q[0], g().goal.Q[3], g().goal.Q[6]]), Math.PI))
           ),
           'flip'
@@ -2069,7 +2069,7 @@
     else if (m().orbit)
       body.append(
         row({
-          name: 'Turns a second',
+          name: 'Turns per second',
           min: -0.6,
           max: 0.6,
           step: 0.01,
@@ -2088,7 +2088,7 @@
           set: v => (m().amp = Math.max(0.01, v))
         }),
         row({
-          name: 'Times a second',
+          name: 'Repeats per second',
           min: 0.02,
           max: 2,
           step: 0.02,
@@ -2114,7 +2114,7 @@
         }
       ),
       row({
-        name: 'Turns a second',
+        name: 'Turns per second',
         min: -3,
         max: 3,
         step: 0.02,
@@ -2170,28 +2170,28 @@
   const helpPanel = body => {
     const box = el('div', { className: 'keys' });
     for (const [k, t] of [
-      ['Click', 'throw a toy to this place'],
+      ['Click', 'throw a toy at the pointer'],
       ['Double-click', 'open the settings of a thing'],
       ['Drag', 'move a thing, or look around'],
-      ['Right-click', 'put something there'],
-      ['Right-drag', 'turn your head'],
+      ['Right-click', 'put something at the pointer'],
+      ['Right-drag', 'look around without moving'],
       ['Middle-drag', 'shift the view'],
-      ['Wheel', 'zoom, or depth while dragging'],
-      ['W A S D', 'fly'],
-      ['Q E', 'down and up'],
-      ['Shift', 'faster'],
-      ['F', 'look at the chosen thing'],
-      ['Home', 'whole room'],
-      ['Space', 'pause'],
-      ['. ,', 'one step forward, or back'],
-      ['[ ]', 'slower, faster'],
-      ['1 to ' + Object.keys(THINGS).length, 'take a toy in hand'],
-      ['Ctrl', 'snap while turning'],
-      ['Ctrl+D', 'copy'],
-      ['Delete', 'delete'],
-      ['Ctrl+Z', 'undo'],
-      ['G', 'arrows of gravity'],
-      ['H', 'hide the buttons']
+      ['Wheel', 'zoom, or move a dragged thing nearer or farther'],
+      ['W A S D', 'fly around'],
+      ['Q E', 'fly down or up'],
+      ['Shift', 'fly faster'],
+      ['F', 'move the camera to the selected thing'],
+      ['Home', 'show the whole room'],
+      ['Space', 'pause or play'],
+      ['. ,', 'go one step forward or back'],
+      ['[ ]', 'slow down or speed up time'],
+      ['1 to ' + Object.keys(THINGS).length, 'choose a toy'],
+      ['Ctrl', 'rotate in steps of 15°'],
+      ['Ctrl+D', 'copy the selected thing'],
+      ['Delete', 'delete the selected thing'],
+      ['Ctrl+Z', 'undo the last change'],
+      ['G', 'show or hide the gravity arrows'],
+      ['H', 'hide or show the buttons']
     ])
       box.append(el('kbd', {}, k), el('span', {}, t));
     body.append(box);
@@ -2416,12 +2416,12 @@
       setTimeout(() => {
         if (ok || !tune.tilt) return;
         tune.tilt = false;
-        toast('This browser does not let the page feel the tilt.');
+        toast('This browser does not tell the page how the phone is tilted.');
         refresh();
       }, 900);
     } catch {
       tune.tilt = false;
-      toast('This browser does not let the page feel the tilt.');
+      toast('This browser does not tell the page how the phone is tilted.');
       refresh();
     }
   };
@@ -2480,7 +2480,7 @@
       data: trim(W.save())
     });
     const ok = write('mine', mine.slice(0, 40));
-    toast(ok ? 'Saved as “My room ' + n + '”.' : 'Saved until you close the page. This browser keeps nothing longer.');
+    toast(ok ? 'Saved as “My room ' + n + '”.' : 'This browser does not allow saving. Your room stays in the list until you close the page.');
   };
   const pack = async () => {
     const s = JSON.stringify({ eye: eye(), lens: view.lens, data: trim(W.save()) });
@@ -2546,11 +2546,11 @@
               box.value = await pack();
               try {
                 await navigator.clipboard.writeText(box.value);
-                toast('Copied. Anyone can paste it here.');
+                toast('Copied. Anyone can open the room by pasting the text here.');
               } catch {
                 box.focus();
                 box.select();
-                toast('Select the text and copy it.');
+                toast('The browser could not copy the text. Please copy it yourself.');
               }
             },
             'copy'
@@ -2575,7 +2575,7 @@
         ['Theory', () => openTheory(true), 'text']
       ])
     );
-    group('Yours', [
+    group('Your rooms', [
       ...(last ? [card({ ...last, id: 'last', name: 'Where you left off' }, last.img)] : []),
       ...mine.map(m =>
         card(m, m.img, () => {
@@ -2596,15 +2596,15 @@
       el(
         'details',
         {},
-        el('summary', {}, 'How it works'),
+        el('summary', {}, 'The physics in short'),
         ...[
-          'The two rings are the same ring at two places. Whatever goes into one comes out of the other and keeps its speed relative to the ring.',
-          'You decide how the portals move. Drag a ring, or choose a motion in its settings.',
-          'The arrows show which way things fall at each place. Red is strong, a dot means no pull.',
-          'The page computes gravity as a smooth field. Far from the portals it is the gravity of the room. On the two sides of a portal it has to match, and this bends it nearby.',
-          'A portal speeding up or braking makes such a field too. It pulls on the cubes in “Stopped halfway”. The field follows the portals without delay, as in Newton’s mechanics.',
-          'Only the rings matter: flat and half-sphere openings give the same motion.',
-          'Around resting portals the energy of a ball stays the same. Moving portals, and your hand, add energy or take some.'
+          'The two rings are the same ring in two places. Whatever goes into one portal comes out of the other, and its speed relative to the ring stays the same.',
+          'You decide how the portals move. Drag a portal by its ring, or choose a motion in its settings.',
+          'The arrows show which way things fall at each place. Red means a strong pull, and a dot means none.',
+          'Far from the portals, gravity is the normal gravity of the room. The two portals are the same place, so gravity has to be the same at both. This is why it changes its strength and direction near them.',
+          'A portal that speeds up or brakes also pulls on the things around it. You can see this in the scene “Stopped halfway”. The pull acts everywhere without delay, as gravity does in Newton’s physics.',
+          'The shape of the opening makes no difference. Things move the same way through a flat opening and through a half-sphere with the same ring.',
+          'While the portals are at rest, they do not change the energy of a ball. Moving portals can add energy or take it away, and so can your hand.'
         ].map(t => el('p', { className: 'note got' }, t)),
         el(
           'button',
@@ -2618,11 +2618,13 @@
         {},
         el('summary', {}, 'The sheet and complex numbers'),
         ...[
-          'Bend a flat slice of the room until the portals touch, and you get one connected sheet. Each small piece stays flat. The space between the portals becomes a tube, and the only crumpled places are the edges of the portals. This follows an idea by Optozorax.',
-          'Walk around the edge of a portal: after 360° you are at the other portal, and after 720° back at the start.',
-          'On the slice a place is a complex number z = x + iy. A square root halves angles. If e is the edge, one lap in √(z − e) is an ordinary 360°, and the crumpled edge becomes ordinary flat paper.',
-          'If one portal spins, the sheet has to turn with it on one side only. After one full turn the slice is the same as before, but the sheet has become its mirror image. After two turns it is back. A belt shows something similar: you can undo two full twists in it without turning its ends, but not one. We let springs keep the lengths true: on average they are off by 2 to 4%, near the portals by much more.',
-          'In the room we do the same with a whole ring. A ring with centre c, radius r and direction n gets the complex centre p = c + i·r·n, and every place x gets the number Z = (x − p)². The phase of Z tells how far x is around the ring. One part of √Z works like the distance to the portal: positive in front, negative once you are through. The page computes gravity and the motion of space from it.'
+          'Imagine a flat slice of the room that cuts through both portals. We bend it like paper until the portals touch and glue it together there. The space between the portals becomes a tube, and the sheet is crumpled only at the edges of the portals. The idea comes from Optozorax.',
+          'If you walk around the edge of a portal, you are at the other portal after 360°, and back at your starting point after 720°.',
+          'We can write every place on the slice as a complex number z = x + iy. Let e be an edge of a portal, a point where the slice cuts through its ring. A square root halves angles, so while you walk 720° around e, the number √(z − e) makes one ordinary turn of 360°. If we draw √(z − e) instead of z, the crumpled place becomes flat.',
+          'If one portal spins like a coin, only the part of the slice around this portal turns with it. After one full turn the slice looks the same as before, but the sheet has become its mirror image. The sheet needs two turns to look the same as before. A belt behaves in a similar way: you can undo two full twists without turning its ends, but you can’t undo a single one.',
+          'We compute the sheet as a net of springs that try to keep all lengths as they are in the room. On average the lengths are off by 2 to 4%, and near the portals by much more.',
+          'In three dimensions we use the whole ring instead of the point e. Take a ring with the centre c and the radius r, and let n be the vector of length 1 that points along its axis. We calculate with the complex centre p = c + i·r·n and give every place q the number Z = (q − p)², the scalar product of q − p with itself.',
+          'The phase of Z is the angle that you have walked around the ring. The real part of √Z works like a distance to the portal: it is positive in front of the portal and negative after you have gone through. The page uses √Z to compute gravity and the motion of space.'
         ].map(t => el('p', { className: 'note got' }, t)),
         el(
           'button',
@@ -2784,7 +2786,7 @@
   $('hint').replaceChildren(
     (touchy ? 'Tap' : 'Click') + ' a place to throw a ball there. ',
     el('br'),
-    'Drag a ring to move it. ',
+    'Drag a ring to move its portal. ',
     el('br'),
     'Drag empty space to look around.'
   );

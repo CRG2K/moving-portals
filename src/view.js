@@ -206,7 +206,7 @@ const View = (cv, W, shaders, fail) => {
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
       console.error(gl.getProgramInfoLog(p));
-      fail('The 3D view failed to start on this device.');
+      fail('This browser could not start the 3D graphics. Please try another browser.');
     }
     const L = {};
     return { p, u: n => (L[n] ??= gl.getUniformLocation(p, n)) };
@@ -214,7 +214,7 @@ const View = (cv, W, shaders, fail) => {
   view.start = () => {
     gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     if (!gl) {
-      fail('This page needs a browser with WebGL 2.');
+      fail('This browser cannot draw the room, because it does not support WebGL 2. Please try another browser.');
       return false;
     }
     const whole =
