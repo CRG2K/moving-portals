@@ -18,7 +18,8 @@ vec3 own(int k, vec3 x) { return (x - mouth[k]) * Q[k]; }
 float surface(int k, vec3 o, vec3 d, vec2 a, float s) {
   vec3 q = own(k, o), e = d * Q[k];
   float b = a.x * dot(q, e) - a.y * e.z, c = a.x * (dot(q, q) - 1.) - 2. * a.y * q.z, D = b * b - a.x * c, t = -1.;
-  if (D < 0.)
+  // a ray that only grazes the sphere, for less than 0.0004, does not go through it
+  if (D < 4e-8 * a.x * a.x)
     return -1.;
   float h = -b - (b < 0. ? -1. : 1.) * sqrt(D);
   if (abs(h) > 1e-9) {
@@ -84,14 +85,14 @@ vec3 through(int k, vec3 x) {
 // The walls are given in room coordinates, in which the openings have the angle `rest`, and everything else in the coordinates
 // that belong to the present openings. The two differ for places between both surfaces of a ring.
 uniform vec2 rest;
-// Whether the place x, given in coordinates that belong to the angle a, has other ones for the angle b because it lies
-// between these two surfaces of the ring k.
-bool passed(int k, vec3 x, vec2 a, vec2 b) {
+// Whether x lies between the surfaces with the angles a and b on the ring k. Such a place has two different coordinates.
+bool amid(int k, vec3 x, vec2 a, vec2 b) {
   vec3 p = own(k, x);
-  float c = atan(a.x, a.y), f = atan(2. * p.z, dot(p, p) - 1.) - c;
-  return abs(f - 6.2831853 * floor(f / 6.2831853 + .5) + c - atan(b.x, b.y)) > 3.1415927;
+  vec2 u = vec2(-2. * p.z, 1. - dot(p, p)); // the direction of x seen around the ring, zero on the flat disc
+  float s = b.x * a.y - b.y * a.x;
+  return s * (u.x * a.y - u.y * a.x) > 0. && s * (b.x * u.y - b.y * u.x) > 0. && dot(u, a + b) > 0.;
 }
-int between(vec3 x, vec2 a, vec2 b) { return passed(0, x, a, b) ? 0 : passed(1, x, a, b) ? 1 : -1; }
+int between(vec3 x) { return amid(0, x, bend, rest) ? 0 : amid(1, x, bend, rest) ? 1 : -1; }
 float rod(vec3 o, vec3 d, vec3 A, vec3 B, float r, out float h1) {
   vec3 e = B - A, q = o - A;
   float ee = dot(e, e), ed = dot(e, d), eq = dot(e, q), dq = dot(d, q),

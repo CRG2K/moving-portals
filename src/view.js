@@ -900,8 +900,9 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
         if (L.length < MAXT)
           L.push([...x, r, ...y, rod, ...a, all.length > 1 ? 1 : 0, ...c, mark ? 2 : 1, 0, 0, 0, 0, ...s, 0, ...u, 0]);
     };
-    // things given in room coordinates
+    // Things given in room coordinates. A wire can begin in an opening, so we start a little further on, clearly on its side.
     const fixed = (a, r, b, ...o) => {
+      a = add(a, add(b, a, -1), 0.001);
       const w = W.into(a);
       solid(W.along(w, a), r, W.along(w, b), ...o);
     };

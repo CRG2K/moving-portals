@@ -27,7 +27,7 @@ void main() {
   vec3 o = vec3((gl_FragCoord.xy / res * 2. - 1.) * room.xy, -room.z), d = sun;
   float t, f;
   if (bend != rest) {
-    if (between(o, rest, bend) != who.w)
+    if (between(o) != who.w)
       discard;
     if (who.w >= 0) {
       o = through(who.w, o);
@@ -159,7 +159,10 @@ void main() {
   vec2 u = (gl_FragCoord.xy - mid) / foc;
   vec3 o = camP, d = normalize(camM * vec3(u, 1.)), c = vec3(0);
   vec3 veil = vec3(0);
-  float run = 0., clear = 1.;
+  float run = 0., clear = 1., slip = 0.; // slip: how far behind the last door a leg starts
+#ifndef PLAIN
+  int lens = between(o); // the ring with the start of the leg between its two surfaces, or -1
+#endif
   for (int bounce = 0; bounce < deep; bounce++) {
     float t = 1e5, an = 0., a2, f;
     int m = 0, hit = 0;
@@ -168,8 +171,7 @@ void main() {
 #ifndef PLAIN
     if (bend != rest) {
       // The ray can go in and out of the space between the two surfaces of a ring. The walls are looked for in every part.
-      int lens = between(o, bend, rest);
-      float s = 0., tf;
+      float s = -slip, tf;
       for (int i = 0; i < 5; i++) {
         ro = lens < 0 ? o : through(lens, o);
         rd = lens < 0 ? d : Q[lens ^ 1] * (d * Q[lens]);
@@ -190,7 +192,7 @@ void main() {
 #endif
     {
       float tf;
-      if (inner(o, d, 0., tf)) {
+      if (inner(o, d, -slip, tf)) {
         t = tf;
         m = 1;
       }
@@ -218,7 +220,7 @@ void main() {
       run += g;
       vec3 q = own(via, o + g * d), e = d * Q[via], N = bend.x * q - vec3(0., 0., bend.y);
       float rim = smoothstep(.82, 1., length(q.xy)), tint, turn = bend.x * rest.y - bend.y * rest.x;
-      int side = via;
+      int w = via ^ 1, side = via;
       vec3 light = vec3(0.);
       if (abs(bend.x) < .02)
         tint = .3 * rim; // the ring glows into the opening
@@ -226,17 +228,18 @@ void main() {
         // A curved opening is drawn as thin glass with the colour of the ring on whose side it bulges. Seen from the inside
         // it belongs to the other ring.
         if (dot(e, N) * turn > 0.)
-          side = via ^ 1;
+          side = w;
         N = normalize(N);
         tint = max(.15 * rim, .07 + .55 * abs(bend.x) * pow(1. - abs(dot(e, N)), 2.2));
         light = vec3(.5 * abs(bend.x) * pow(max(0., dot(reflect(e, N), sun * Q[via])), 40.));
       }
       veil += clear * (tint * (ink[side].rgb * .8 + .12) + light);
       clear *= 1. - tint;
-      int w = via ^ 1;
+      lens = dot(e, N) * turn < 0. ? w : -1;
       o = mouth[w] + Q[w] * ((o + g * d - mouth[via]) * Q[via]);
       d = Q[w] * (d * Q[via]);
-      o += d * 2e-4;
+      slip = 2e-4;
+      o += d * slip;
       c = vec3(.10, .15, .16);
       continue;
     }
@@ -261,7 +264,7 @@ void main() {
         up = T(which, 6).xyz;
       } else {
         // the part of the ring beyond the door belongs to the other mouth
-        if (passed(hit, p, bend, vec2(0., 1.))) {
+        if (amid(hit, p, bend, vec2(0., 1.))) {
           n = Q[hit ^ 1] * (n * Q[hit]);
           e = Q[hit ^ 1] * (e * Q[hit]);
           hit ^= 1;
