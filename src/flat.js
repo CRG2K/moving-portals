@@ -1,12 +1,14 @@
 // The flat view: the room seen straight from the front, with a flat slice through its middle (y = 0) that shows how strongly and
 // which way a ball at rest is pulled at every place. The simulation is the same as in the 3D view.
 //
-// Bodies are drawn in the coordinates of the present doors, so a thing is cut where it really crosses a door, also at a bulging one.
+// Bodies, arrows and colours are given in the coordinates of the present doors. So a thing is cut where it crosses a door, and the
+// pull jumps there, also at a bulging door.
 const Flat = (cv, W, view) => {
-  const { add, sc, lab } = Field,
+  const { add, sc, dot, rel, lab } = Field,
     no = v => Math.hypot(...v),
     pen = cv.getContext('2d'),
     STEP = 0.34, // distance between the arrows
+    FINE = 5, // pieces of colour between two arrows
     heat = document.createElement('canvas'),
     glow = heat.getContext('2d');
   let P = [], // the places of the arrows, with the present pull g
@@ -41,19 +43,57 @@ const Flat = (cv, W, view) => {
       P = [];
       for (let j = 0; j < nz; j++)
         for (let i = 0; i < nx; i++) P.push({ x: [((i + 0.5) / nx) * 2 * X - X, 0.001, Z - ((j + 0.5) / nz) * 2 * Z] });
-      heat.width = nx;
-      heat.height = nz;
+      heat.width = nx * FINE;
+      heat.height = nz * FINE;
     }
     // All places are brought up to date at the same time. A slow device does it for every second or third picture.
     if (--turn > 0 && P[0].g) return;
     const t0 = performance.now();
-    W.fieldsAt(P.map(p => p.x), W.fieldCut).forEach((q, i) => {
+    W.fieldsAt(P.map(p => p.x)).forEach((q, i) => {
       if (q.g.every(Number.isFinite)) P[i].g = q.g;
       else P[i].g ||= W.G;
     });
     turn = Math.min(3, Math.ceil((performance.now() - t0) / 7));
-    const I = glow.createImageData(nx, nz);
-    P.forEach((p, i) => I.data.set([...colour(no(p.g)), 255], 4 * i));
+    // The colour between the places is a mean of those around it, without the ones behind a door.
+    const w = nx * FINE,
+      h = nz * FINE,
+      I = glow.createImageData(w, h),
+      sn = Math.sin(W.cut),
+      co = Math.cos(W.cut),
+      M = W.mouths,
+      m = P.map(p => Math.min(60, no(p.g))),
+      own = M.map(G => P.map(p => rel(G, p.x))),
+      side = q => sn * (dot(q, q) - 1) - 2 * co * q[2],
+      cut = (a, b) => {
+        const s = side(a),
+          t = side(b);
+        if (s < 0 == t < 0) return false;
+        const f = s / (s - t),
+          q = add(a, add(b, a, -1), f),
+          u = dot(q, q) - 1;
+        return u < 0.02 && 2 * sn * q[2] + co * u < 0;
+      };
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const x = [((i + 0.5) / w) * 2 * X - X, 0.001, Z - ((j + 0.5) / h) * 2 * Z],
+          u = Math.max(0, Math.min(nx - 1.001, (i + 0.5) / FINE - 0.5)),
+          v = Math.max(0, Math.min(nz - 1.001, (j + 0.5) / FINE - 0.5)),
+          a = Math.floor(u),
+          b = Math.floor(v),
+          near = M.map((G, k) => k).filter(k => no(add(x, M[k].c, -1)) < 1.6),
+          here = near.map(k => rel(M[k], x));
+        let sum = 0,
+          all = 0;
+        for (let e = 0; e < 4; e++) {
+          const n = (b + (e >> 1)) * nx + a + (e & 1),
+            f = Math.abs(1 - (e & 1) - (u - a)) * Math.abs(1 - (e >> 1) - (v - b)) + 1e-4;
+          if (near.some((k, l) => cut(here[l], own[k][n]))) continue;
+          sum += f * m[n];
+          all += f;
+        }
+        if (!all) sum = Math.min(60, no(W.fieldsAt([x])[0].g)) || 0;
+        I.data.set([...colour(all ? sum / all : sum), 255], 4 * (j * w + i));
+      }
     glow.putImageData(I, 0, 0);
   };
   const css = (c, a = 1) => `rgba(${c.map(v => Math.round(255 * Math.min(1, v))).join()},${a})`,
@@ -220,7 +260,7 @@ const Flat = (cv, W, view) => {
     if (view.arrows && pointer) {
       const x = [((pointer[0] - x0) / (x1 - x0)) * 2 * X - X, 0.001, Z - ((pointer[1] - y0) / (y1 - y0)) * 2 * Z];
       if (Math.abs(x[0]) < X && Math.abs(x[2]) < Z) {
-        const g = no(W.fieldsAt([x], W.fieldCut)[0].g);
+        const g = no(W.fieldsAt([x])[0].g);
         if (Number.isFinite(g)) {
           pen.font = '600 13px Inter, system-ui, sans-serif';
           pen.textAlign = 'left';
