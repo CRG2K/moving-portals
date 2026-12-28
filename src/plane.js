@@ -293,14 +293,12 @@ const Plane = (() => {
     const R = { S, F, C, G, K, dV };
     return R;
   };
-  let ax, ay, tr, ti;
-  // The acceleration at (x, y), left in ax and ay. Its change from place to place, the tide, is a single complex number here, as the field is
-  // the gradient of a harmonic function: tr + i ti.
+  let ax, ay;
+  // acceleration at (x, y), left in ax and ay
   const pullAt = (f, x, y) => {
     const { S, F, C, G } = f;
     ax = G[0];
     ay = G[1];
-    tr = ti = 0;
     for (let k = 0; k < 2; k++) {
       const e = S.e[k],
         dx = x - C[0] - S.c[k][0],
@@ -310,16 +308,9 @@ const Plane = (() => {
       // the gradient of the real part is the conjugate of dF/dz
       ax += g * (f1r * e[0] + f1i * e[1]);
       ay -= g * (f1i * e[0] - f1r * e[1]);
-      // the second derivative by z, with the axes of the portal turned back
-      const er = e[0] * e[0] - e[1] * e[1],
-        ei = -2 * e[0] * e[1];
-      tr += g * (f2r * er - f2i * ei);
-      ti += g * (f2r * ei + f2i * er);
     }
   };
   const at = (f, x) => (pullAt(f, x[0], x[1]), [ax, ay]);
-  // How fast two bodies next to each other are pulled apart or together: |acceleration of one minus that of the other| / their distance
-  const tide = (f, x) => (pullAt(f, x[0], x[1]), hypot(tr, ti));
-  return { tide, stretch: () => hypot(tr, ti), N, M, RIM, ROOM, add, sc, mul, con, dot, cr, rot, no, between, crosses, points, solve, at, pullAt, get: () => [ax, ay] };
+  return { N, M, RIM, ROOM, add, sc, mul, con, dot, cr, rot, no, between, crosses, points, solve, at, pullAt, get: () => [ax, ay] };
 })();
 if (typeof module != 'undefined') module.exports = Plane;

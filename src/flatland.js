@@ -652,19 +652,21 @@ const Flatland = (cv, P) => {
   const at = p => [ox + p[0] * s, oy - p[1] * s],
     spot = (X, Y) => [(X - ox) / s, (oy - Y) / s];
   F.spot = spot;
-  // The glow shows the tide: how differently two bodies next to each other are pulled. The acceleration itself is not the same on both sides of the
-  // opening of an accelerating portal, and it vanishes for a body that falls. The tide is the same for everybody. It is zero in a room without
-  // portals, it does not change at the opening, and it grows without limit at the ends of the openings.
-  const glow = T => T / (T + 14); // from 0 to 1
+  // The glow is the strength of the field, the acceleration of a body at rest: black where there is none, dim for normal gravity, bright where it is
+  // strong.
+  const glow = m => {
+    const q = m / (1.7 * (no(F.G) || 5));
+    return (q * q) / (1 + q * q); // from 0 to 1
+  };
   {
     const L = [
-      [11, 17, 22],
-      [22, 40, 66],
-      [60, 62, 124],
-      [140, 84, 158],
-      [226, 130, 150],
-      [255, 206, 160],
-      [255, 246, 226]
+      [0, 0, 0],
+      [18, 19, 24],
+      [40, 34, 36],
+      [120, 62, 34],
+      [196, 98, 34],
+      [246, 158, 70],
+      [255, 238, 204]
     ];
     for (let i = 0; i < 1024; i++) {
       const a = (i / 1023) * (L.length - 1.001),
@@ -689,7 +691,7 @@ const Flatland = (cv, P) => {
       const y = ROOM[1] - ((j + 0.5) * 2 * ROOM[1]) / h;
       for (let k = 0; k < w; k++, i++) {
         P.pullAt(f, ((k + 0.5) * 2 * ROOM[0]) / w - ROOM[0], y);
-        D[i] = colours[(1023 * glow(P.stretch())) | 0];
+        D[i] = colours[(1023 * glow(Math.hypot(...P.get()))) | 0];
       }
     }
     hot.putImageData(paint, 0, 0);
@@ -867,7 +869,7 @@ const Flatland = (cv, P) => {
     if (pointer && F.arrows && !hand) {
       const p = spot(...pointer);
       if (abs(p[0]) < ROOM[0] && abs(p[1]) < ROOM[1]) {
-        const t = 'acceleration ' + no(P.at(field, p)).toFixed(1) + ', tide ' + P.tide(field, p).toFixed(1);
+        const t = 'acceleration ' + no(P.at(field, p)).toFixed(1);
         pen.font = '600 13px Inter, system-ui, sans-serif';
         pen.textAlign = 'center';
         pen.lineWidth = 4;
