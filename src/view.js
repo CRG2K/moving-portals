@@ -1,7 +1,8 @@
 // The camera and the drawing. `view` holds everything the user can change about the picture.
 //
-// The camera is a point `at` with the axes R (right), U (up) and f (forwards) and turns around the point at distance
-// `dist` ahead of it. It passes through doors like any other body.
+// The camera stands in the room at `at`, with the axes R (right), U (up) and f (forwards), and circles around the point at the
+// distance `dist` ahead of it. The horizon is level. The openings of the portals do not move the camera. Only the flight through
+// a portal goes through them, and the camera can be tilted for a moment after that.
 const View = (cv, W, shaders, fail) => {
   const { dot, cr, add, sc, mv, tv, turn, rel, lab } = Field,
     no = v => Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]),
@@ -24,116 +25,133 @@ const View = (cv, W, shaders, fail) => {
     look: null,
     W
   };
-  const cam = { at: [0, 0, 0], R: [1, 0, 0], U: [0, 0, 1], f: [0, 1, 0], dist: 8.7, ride: null, w: [] };
+  const cam = { at: [0, 0, 0], R: [1, 0, 0], U: [0, 0, 1], f: [0, 1, 0], dist: 8.7, ride: null, loose: false };
   view.cam = cam;
   view.HUE = HUE;
   // Camera.
-  const HOME = 8.7;
-  // Looks at the point c from the direction given by yaw and pitch.
-  const aim = (yaw, pit, zoom = 1, c = [0, 0, 0]) => {
-    const p = Math.cos(pit);
-    cam.f = [-Math.sin(yaw) * p, Math.cos(yaw) * p, -Math.sin(pit)];
+  const HOME = 8.7,
+    NEAR = 0.6, // smallest and largest distance from the point ahead
+    FAR = 30,
+    STEEP = 1.55, // largest angle up or down
+    bound = (v, a, b) => Math.max(a, Math.min(b, v)),
+    ahead = () => add(cam.at, cam.f, cam.dist);
+  // The present direction as angles: around the vertical, down from the horizon, and the tilt of the horizon.
+  const angles = () => {
+    const yaw = Math.abs(cam.f[2]) > 0.9999 ? Math.atan2(cam.R[1], cam.R[0]) : Math.atan2(-cam.f[0], cam.f[1]),
+      flat = [Math.cos(yaw), Math.sin(yaw), 0];
+    return {
+      yaw,
+      pitch: Math.asin(bound(-cam.f[2], -1, 1)),
+      roll: Math.atan2(dot(cr(flat, cam.R), cam.f), dot(flat, cam.R))
+    };
+  };
+  // Puts the camera at the distance `dist` from the point c, looking at c, and never below the floor.
+  const stand = (c, yaw, pitch, dist, roll = 0) => {
+    dist = bound(dist, NEAR, FAR);
+    pitch = Math.max(bound(pitch, -STEEP, STEEP), Math.asin(bound((0.15 - W.ROOM[2] - c[2]) / dist, -1, 1)));
+    const p = Math.cos(pitch);
+    cam.f = [-Math.sin(yaw) * p, Math.cos(yaw) * p, -Math.sin(pitch)];
     cam.R = [Math.cos(yaw), Math.sin(yaw), 0];
+    if (roll) cam.R = mv(turn(cam.f, roll), cam.R);
     cam.U = cr(cam.R, cam.f);
-    cam.dist = HOME * zoom;
-    cam.at = add(c, cam.f, -cam.dist);
-    cam.ride = null;
-    cam.w = [];
+    cam.dist = dist;
+    cam.at = add(c, cam.f, -dist);
   };
-  const square = () => {
-    cam.f = unit(cam.f);
-    cam.R = unit(add(cam.R, cam.f, -dot(cam.R, cam.f)));
-    cam.U = cr(cam.R, cam.f);
+  view.stand = stand;
+  view.ahead = ahead;
+  view.angles = angles;
+  view.home = (yaw, pitch, zoom = 1, c = [0, 0, 0]) => stand(c, yaw, pitch, HOME * zoom);
+  // Circles around the point ahead.
+  view.turn = (dx, dy) => {
+    const { yaw, pitch, roll } = angles();
+    stand(ahead(), yaw + dx, pitch + dy, cam.dist, roll);
   };
-  const rotate = Q => {
-    cam.f = mv(Q, cam.f);
-    cam.R = mv(Q, cam.R);
-    square();
+  // Changes the distance to the point ahead by the factor k.
+  view.zoom = k => {
+    const { yaw, pitch, roll } = angles();
+    stand(ahead(), yaw, pitch, cam.dist * k, roll);
   };
-  const heading = () => (Math.abs(cam.f[2]) > 0.995 ? Math.atan2(cam.R[1], cam.R[0]) : Math.atan2(-cam.f[0], cam.f[1]));
-  // Turns the direction of view. With `around` the camera moves on a sphere around the point ahead of it.
-  const look = (dx, dy, around) => {
-    const c = add(cam.at, cam.f, cam.dist),
-      up = cam.U[2] < -0.05 ? -1 : 1,
-      now = Math.asin(Math.max(-1, Math.min(1, -cam.f[2]))),
-      rolled = Math.abs(cam.R[2]) > 0.02;
-    rotate(turn([0, 0, up], dx));
-    const d = rolled ? dy : up * (Math.max(-1.5, Math.min(1.5, now + up * dy)) - now);
-    rotate(turn(cam.R, -d));
-    if (around) {
-      const z = cam.at[2],
-        low = 0.15 - W.ROOM[2];
-      cam.at = add(c, cam.f, -cam.dist);
-      // the camera does not sink through the floor
-      if (cam.at[2] < low && cam.at[2] < z && !rolled) {
-        rotate(turn(cam.R, d));
-        cam.at = add(c, cam.f, -cam.dist);
-      }
+  // Moves the point ahead across the screen, by the lengths x and y in the room. It stays in the room.
+  view.pan = (x, y) => {
+    const { yaw, pitch, roll } = angles(),
+      c = add(add(ahead(), cam.R, x), cam.U, y);
+    stand(c.map((v, i) => bound(v, -W.ROOM[i], W.ROOM[i])), yaw, pitch, cam.dist, roll);
+  };
+  // Turns the camera on the spot to the direction d.
+  view.face = d => stand(add(cam.at, d, cam.dist), Math.atan2(-d[0], d[1]), Math.asin(bound(-d[2], -1, 1)), cam.dist, angles().roll);
+  // Chooses the point ahead again, as close to the present one as the room allows, without moving the camera. Returns false if
+  // the camera does not look into the room.
+  view.settle = () => {
+    let a = NEAR,
+      b = FAR;
+    for (let i = 0; i < 3; i++) {
+      const [s, t] = [-1, 1].map(e => (e * W.ROOM[i] - cam.at[i]) / (cam.f[i] || 1e-9));
+      a = Math.max(a, Math.min(s, t));
+      b = Math.min(b, Math.max(s, t));
     }
+    if (a < b) cam.dist = bound(cam.dist, a, b);
+    return a < b;
   };
-  // Moves the camera. Passing through a door turns it. Returns the doors passed.
-  const fly = (d, through = true) => {
-    const L = no(d),
-      n = Math.max(1, Math.ceil(L / 0.15)),
-      all = [];
-    let e = sc(d, 1 / n);
+  // Moves the camera by d and through the openings on its way, which turn it.
+  const fly = d => {
+    const n = Math.max(1, Math.ceil(no(d) / 0.15));
+    let e = sc(d, 1 / n),
+      passed = false;
     for (let i = 0; i < n; i++) {
       const x = add(cam.at, e),
-        w = through ? W.cross(cam.at, x) : [];
+        w = W.cross(cam.at, x);
       cam.at = x;
       for (const k of w) {
         enter(k);
         e = W.passDir(k, e);
-        all.push(k);
+        passed = true;
       }
     }
-    for (let i = 0; i < 3; i++) cam.at[i] = Math.max(-40, Math.min(40, cam.at[i]));
-    return all;
+    return passed;
   };
+  view.fly = fly;
   const enter = k => {
     cam.at = W.pass(k, cam.at);
-    cam.f = W.passDir(k, cam.f);
+    cam.f = unit(W.passDir(k, cam.f));
     cam.R = W.passDir(k, cam.R);
-    square();
-    if (cam.ride) W.endMoved(cam.w, k, true);
-    view.onpass?.(k);
+    cam.R = unit(add(cam.R, cam.f, -dot(cam.R, cam.f)));
+    cam.U = cr(cam.R, cam.f);
   };
-  // A mouth can also pass over the camera.
-  let before = null;
-  const swept = () => {
-    if (before) for (const k of W.cross(cam.at, cam.at, before)) enter(k);
-    before = W.mouths.map(g => ({ ...g, c: g.c.slice(), Q: g.Q.slice() }));
+  // Starts to follow the thing b at the distance `dist`.
+  let place = null, // where the thing was in the last picture
+    gap = null; // the way from the thing to the point ahead, which gets shorter and shorter
+  const placeOf = b => W.along(W.out(b.x), b.x);
+  view.ride = (b, dist) => {
+    place = placeOf(b);
+    cam.ride = b;
+    cam.loose = false;
+    cam.dist = dist;
+    gap = add(ahead(), place, -1);
   };
-  // Follows a ball at the distance `dist`, through doors as if on a string.
   const follow = dt => {
-    const b = cam.ride;
-    if (!b) return;
-    if (b.gone || !W.balls.includes(b)) {
-      cam.ride = null;
-      cam.w = [];
-      return;
-    }
-    const p = W.seen(cam.w, b.x);
-    fly(add(add(p, cam.f, -cam.dist), cam.at, -1));
+    const { yaw, pitch, roll } = angles(),
+      x = placeOf(cam.ride),
+      jump = add(place, x, -1);
+    // after a portal the thing is suddenly somewhere else, and the camera glides there
+    if (no(jump) > 0.3 + 2 * dt * no(cam.ride.v)) gap = add(gap, jump);
+    gap = sc(gap, Math.exp(-7 * dt));
+    place = x;
+    stand(add(x, gap), yaw, pitch, cam.dist, roll);
   };
-  // Turns the camera slowly until its horizon is level.
-  const level = dt => {
-    if (Math.abs(cam.f[2]) > 0.97) return;
-    const want = unit(cr(cam.f, [0, 0, 1])),
-      s = dot(cr(cam.R, want), cam.f),
-      a = Math.atan2(s, dot(cam.R, want));
-    if (Math.abs(a) > 1e-4) rotate(turn(cam.f, a * (1 - Math.exp(-dt * 3))));
-  };
-  view.home = aim;
-  view.turn = look;
-  view.fly = fly;
-  view.heading = heading;
-  view.camera = dt => {
-    swept();
-    follow(dt);
-    level(dt);
-  };
+  // `before` holds the mouths of the last picture during a flight: an opening can also pass over the camera.
+  let before = null;
   view.newRoom = () => (before = null);
+  view.heading = () => angles().yaw;
+  view.camera = dt => {
+    if (cam.loose) {
+      if (before) for (const k of W.cross(cam.at, cam.at, before)) enter(k);
+      before = W.mouths.map(g => ({ ...g, c: g.c.slice(), Q: g.Q.slice() }));
+    } else before = null;
+    if (cam.ride) follow(dt);
+    // the horizon becomes level again
+    const { yaw, pitch, roll } = angles();
+    if (roll && !cam.loose) stand(ahead(), yaw, pitch, cam.dist, Math.abs(roll) > 1e-4 ? roll * Math.exp(-3 * dt) : 0);
+  };
   // Screen. `inset` is the part of the screen covered by panels: the picture is
   // centred in the rest. `up` and `side` shift it further, to keep a chosen thing in sight.
   const size = () => [cv.clientWidth, cv.clientHeight],
@@ -367,7 +385,7 @@ void main(){who=what;gl_Position=vec4(mix(box.xy,box.zw,vec2(gl_VertexID&1,gl_Ve
       k = foc(w, h),
       D = Math.max(2.2, Math.min(cam.dist, 12)),
       pit = Math.asin(Math.max(-1, Math.min(1, -cam.f[2]))),
-      a = heading(),
+      a = view.heading(),
       key = [
         w,
         h,
